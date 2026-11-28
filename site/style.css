@@ -1068,6 +1068,7 @@ body.dark .price-band { --bg: #1c1c1e; }
   box-shadow: var(--sh);
 }
 .upd-pause b { font-size: 1.12rem; font-weight: 750; letter-spacing: -.01em; }
+.upd-pause .upd-cta { display: flex; gap: 10px; flex-wrap: wrap; }
 .upd-pause span { font-size: 14.5px; line-height: 1.65; color: var(--fg2); }
 .upd-pause span b { color: var(--fg); }
 

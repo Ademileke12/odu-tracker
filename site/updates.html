@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.5.0 lifetime unlock, macOS build, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v1.6.0 MTN FibreX (ZTE) support, v1.5.0 lifetime unlock, macOS build, release log and how in-app updates reach your install.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -36,7 +36,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.5.0</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.6.0</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -50,13 +50,14 @@
     <h2 class="reveal">Every update, <span class="hl">in one place</span></h2>
     <p class="section-sub reveal">
       What changed, what's shipping, and how it reaches your install. This page
-      is the single source of truth for the v1.5.0 rollout: <b>downloads are
-      open</b>, the <b>24-hour free trial</b> is live, and payments run
-      live on Paystack - one <b>₦2,500</b> charge unlocks everything.
+      is the single source of truth: <b>v1.6.0 adds MTN FibreX (ZTE gateway)
+      support</b>, downloads are <b>open</b>, the <b>24-hour free trial</b> is
+      live, and payments run live on Paystack - one <b>₦2,500</b> charge
+      unlocks everything.
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.5.0</span>
+      <span class="up-chip ok"><i></i>Current build · v1.6.0</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -64,13 +65,17 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.5.0 is ready to install</b>
+      <b>↓ v1.6.0 is ready to install</b>
       <span>All five installers are built, CI-green and live: Windows setup +
         portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK - and
         two ways to run it on a <b>Chromebook</b> (the APK via ADB, or the .deb
-        inside Chrome OS's built-in Linux). First launch opens a <b>24-hour free
+        inside Chrome OS's built-in Linux). This is the first build that also
+        reads an <b>MTN FibreX</b> gateway. First launch opens a <b>24-hour free
         trial</b> before the one-time ₦2,500 unlock.</span>
-      <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
+      <div class="upd-cta">
+        <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
+        <a class="btn btn-black" href="index.html#fibrex">FIBREX DOWNLOADS →</a>
+      </div>
     </div>
   </section>
 
@@ -85,9 +90,37 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
+          <h3 class="tl-ver">v1.6.0</h3>
+          <span class="tl-date">28 Nov 2026</span>
+          <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>MTN FibreX (ZTE) support</b> - a second router driver for
+              ZTE's LuQUID web interface, so an MTN FibreX gateway is probed
+              and read the same way the 5G ODU is: month usage, connected
+              devices and live speed.</li>
+          <li><b>Same installer, no separate build</b> - one binary
+              fingerprints your gateway on first launch and loads the matching
+              driver. FibreX owners get their own downloads section so there is
+              nothing to work out.</li>
+          <li><b>Read-only on FibreX</b> - the driver never writes a router
+              setting. Vouchers, the SIM data cap, the MAC gate and the captive
+              portal stay hidden there because they drive ODU firmware a ZTE
+              gateway does not expose, so FibreX runs monitor mode instead of
+              showing buttons that do nothing.</li>
+          <li><b>Update button leaves GitHub</b> - the UPDATE REQUIRED screen
+              now opens this site's download section rather than a repository
+              page.</li>
+          <li><b>Capability gating</b> - the app reports what your router can
+              do and hides what it cannot, so an unrecognised gateway keeps the
+              full ODU feature set rather than losing buttons.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
           <h3 class="tl-ver">v1.5.0</h3>
           <span class="tl-date">24 Nov 2026</span>
-          <span class="wn-tag">CURRENT</span>
         </div>
         <ul>
           <li><b>24-hour free trial</b> - first launch unlocks everything
