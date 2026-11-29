@@ -2,8 +2,8 @@
   "disabled": false,
   "banned": [],
   "message": "",
-  "min_version": "1.5.1",
-  "update_message": "This build can no longer take payments. Update to v1.5.1 - it takes about a minute.",
+  "min_version": "1.6.0",
+  "update_message": "Update to v1.6.0, the current release with MTN FibreX router support. It takes about a minute.",
   "update_url": "https://odu-tracker-site.vercel.app/#download",
-  "updated": "2026-11-27"
+  "updated": "2026-11-29"
 }
