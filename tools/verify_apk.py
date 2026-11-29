@@ -31,6 +31,7 @@ Verifies, with only unzip-grade tooling (zipfile + readelf):
 Prints a table + a PASS/FAIL summary. Exit 1 on any failure so CI stops.
 """
 import glob
+import gzip
 import io
 import os
 import struct
@@ -125,6 +126,37 @@ def audit_elf(libpath, relname, problems):
 
     relro_state = "own-LOAD(compliant)" if not bad else "FAIL"
     return bad, relro_state
+
+
+def python_payload_has_ca_bundle(z: zipfile.ZipFile) -> bool:
+    """True when the packaged Python code carries a CA bundle.
+
+    Every entry is searched instead of one pinned path: the file may sit
+    raw in site-packages, appear as a name inside a nested zip, or live
+    inside p4a's gzip'd libpybundle blob. A check hard-coded to one of
+    those would keep passing for the wrong reason the moment the layout
+    moved, which is exactly how this bug stayed hidden.
+    """
+    needles = (b"cacert.pem", b"-----BEGIN CERTIFICATE-----")
+    for info in z.infolist():
+        if info.is_dir() or info.file_size > 90 * 1024 * 1024:
+            continue
+        try:
+            data = z.read(info)
+        except Exception:
+            continue
+        if data[:2] == b"\x1f\x8b":          # p4a's libpybundle is gzip
+            try:
+                data = gzip.decompress(data)
+            except Exception:
+                try:
+                    import zlib
+                    data = zlib.decompress(data, 16 + zlib.MAX_WBITS)
+                except Exception:
+                    continue
+        if any(n in data for n in needles):
+            return True
+    return False
 
 
 def main() -> int:
@@ -257,6 +289,23 @@ def main() -> int:
                         )
                     else:
                         print(f"asset: {member} {size[0]}x{size[1]} ✔")
+
+        # --- 5. the Python payload must carry a CA bundle ---------------
+        # The APK has no usable system trust store: p4a builds OpenSSL
+        # with no --openssldir and CPython with a build-machine prefix,
+        # so ssl.create_default_context() finds no CA files and EVERY
+        # https:// call from the device dies with CERTIFICATE_VERIFY_FAILED.
+        # That reached a paying buyer as "cannot reach Paystack (URLError)"
+        # after the charge had already landed. certifi is what makes the
+        # app able to verify at all - if it ever drops out of the bundle,
+        # refuse to ship rather than ship an app that cannot take money.
+        if python_payload_has_ca_bundle(z):
+            print("payload: CA bundle present (certifi/cacert.pem) ✔")
+        else:
+            problems.append(
+                "no CA bundle in the Python payload (certifi/cacert.pem "
+                "missing): HTTPS verification would fail on every device"
+            )
 
     print()
     if problems:

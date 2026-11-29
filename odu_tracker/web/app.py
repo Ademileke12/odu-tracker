@@ -920,11 +920,11 @@ def create_app(cfg: Config, poller: Poller):
     # These three routes are PUBLIC on purpose: the paywall is the app's
     # first screen, shown before the router-password login. Every other
     # data route sits behind require_auth, which checks the same licence.
-    def _app_license_event(detail: str) -> None:
+    def _app_license_event(detail: str, level: str = "info") -> None:
         try:
             store.exec("INSERT INTO events(ts, kind, level, detail) "
                        "VALUES(?,?,?,?)",
-                       (store.now(), "app_license", "info", detail))
+                       (store.now(), "app_license", level, detail))
         except Exception:
             pass
 
@@ -942,6 +942,14 @@ def create_app(cfg: Config, poller: Poller):
         ref = str((request.json or {}).get("reference") or "")
         ok, info, err = paystack.verify(cfg, ref)
         if not ok:
+            # The buyer's money may already be gone at this point, so a
+            # failure is the one event worth keeping: without it a
+            # "cannot reach Paystack" report is untraceable after the
+            # customer closes the app. The UI shows them a calm message
+            # and drops the technical reason here instead.
+            _app_license_event(f"paystack verify FAILED "
+                               f"({ref or 'no reference'}): {err}",
+                               level="warning")
             return jsonify({"error": err,
                             "paid": app_license.is_paid(cfg)}), 400
         st = app_license.activate_from_payment(

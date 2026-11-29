@@ -680,6 +680,52 @@ def test_base_paywall():
           "                            vouchers included, update gate)")
 
 
+def test_android_trust_store():
+    """The APK has no usable CA store (p4a builds OpenSSL with no
+    --openssldir, and CPython with --prefix=<build dir>), so every
+    https:// call from a device failed with CERTIFICATE_VERIFY_FAILED
+    wrapped in a URLError - surfaced to a paying buyer as
+    "cannot reach Paystack (URLError)" AFTER the charge had landed.
+
+    config._install_trust_store must hand Android a real bundle, and
+    must leave desktop on its own (fresher) system store."""
+    import odu_tracker.config as cfgmod
+    keys = ("ANDROID_PRIVATE", "ANDROID_ARGUMENT", "ANDROID_APP_PATHS",
+            "SSL_CERT_FILE", "SSL_CERT_DIR")
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        for k in keys:
+            os.environ.pop(k, None)
+
+        # desktop: never redirected away from its system store
+        cfgmod._install_trust_store()
+        assert not os.environ.get("SSL_CERT_FILE") and \
+            not os.environ.get("SSL_CERT_DIR"), \
+            "desktop must keep its own trust store"
+
+        # pretend we are inside the APK
+        os.environ["ANDROID_PRIVATE"] = "/tmp"
+        assert cfgmod.on_android() is True
+        cfgmod._install_trust_store()
+        bundle = os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR")
+        assert bundle, "android got no CA bundle - every https call would fail"
+        assert os.path.isfile(bundle) or os.path.isdir(bundle), bundle
+
+        # a bundle the platform already chose must be respected
+        os.environ["SSL_CERT_FILE"] = "/already/set/by/platform"
+        cfgmod._install_trust_store()
+        assert os.environ["SSL_CERT_FILE"] == "/already/set/by/platform"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    print("android trust store   ok  (device gets a CA bundle, desktop\n"
+          "                            keeps its own, preset value honoured)")
+
+
 def test_trial():
     """v1.5.0 - the 24h server-backed trial: pin, gate, expiry, anti-wipe."""
     from odu_tracker import app_license
@@ -772,6 +818,7 @@ if __name__ == "__main__":
     test_dns_parser()
     test_sites_flow()
     test_base_paywall()
+    test_android_trust_store()
     test_trial()
     test_web_api()
     test_default_deny()

@@ -36,6 +36,65 @@ def on_android() -> bool:
                 or os.environ.get("ANDROID_APP_PATHS"))
 
 
+def _install_trust_store() -> None:
+    """Give the APK a CA bundle to verify HTTPS against (Android only).
+
+    Every outbound HTTPS call in this app goes through urllib, which
+    builds its TLS context from ssl.create_default_context(). That looks
+    for the trust store in two compiled-in places, and on an APK neither
+    one exists:
+
+      * p4a's openssl recipe runs Configure with no --openssldir, so
+        OpenSSL keeps its own default (/usr/local/ssl) - a build-machine
+        path, absent from any device.
+      * the python3 recipe configures --prefix=<build directory>, which
+        likewise only ever existed on the build machine.
+
+    With no CA files behind either path, every https:// request fails
+    with CERTIFICATE_VERIFY_FAILED wrapped in a URLError, which the
+    paywall shows to a buyer as "cannot reach Paystack (URLError)" - and
+    it does so AFTER the money has already left their account. certifi is
+    listed in buildozer.spec's requirements precisely to solve this, but
+    nothing ever read it: urllib does not consult certifi on its own.
+
+    So point the env var OpenSSL honours (SSL_CERT_FILE) at certifi's
+    bundled file, falling back to the device's own CA directory. A plain
+    PEM file is preferred over the system directory because capath lookup
+    depends on OpenSSL's hash-file naming, which Android's store does not
+    guarantee across versions.
+
+    Desktop builds are deliberately untouched: their system store already
+    works and is kept fresher than any bundle we could ship.
+
+    Runs at import time, before the first request, and stays silent - a
+    missing bundle degrades to the previous behaviour rather than
+    breaking startup.
+    """
+    if not on_android():
+        return
+    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+        return
+    try:
+        import certifi
+        bundle = certifi.where()
+    except Exception:
+        bundle = ""
+    if bundle and os.path.isfile(bundle):
+        os.environ["SSL_CERT_FILE"] = bundle
+        return
+    for d in ("/apex/com.android.conscrypt/cacerts",
+              "/system/etc/security/cacerts"):
+        try:
+            if os.path.isdir(d) and os.listdir(d):
+                os.environ["SSL_CERT_DIR"] = d
+                return
+        except OSError:
+            continue
+
+
+_install_trust_store()
+
+
 def _try_dir(d: Path):
     """mkdir -p + a writability probe; None when the dir is unusable."""
     try:

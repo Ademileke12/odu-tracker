@@ -694,9 +694,17 @@ async function verifyPay(ref, quiet) {
     // a bank transfer may still be settling when the popup closed: the
     // quiet path (auto-retry from onClose) gets a gentle hint instead of
     // a scary error - the charge might just need a few more seconds
-    err.textContent = (quiet && /ongoing|not confirmed|failed|not found/i.test(msg))
-      ? "not confirmed yet - if your transfer went through, wait a few seconds and tap “I'VE PAID”"
-      : msg;
+    let text = msg;
+    if (quiet && /ongoing|not confirmed|failed|not found/i.test(msg)) {
+      text = "not confirmed yet - if your transfer went through, wait a few seconds and tap “I'VE PAID”";
+    } else if (/cannot reach|unreachable|timed? ?out|network|connection/i.test(msg)) {
+      // verifying only RE-READS the transaction, it never charges again, so
+      // a failed verify costs the buyer nothing. Saying that matters: a
+      // buyer whose app cannot phone home assumes the money vanished.
+      // The technical reason is written to the app's event log instead.
+      text = "couldn't confirm the payment just now - your money is safe, tap I'VE PAID to try again";
+    }
+    err.textContent = text;
   } finally {
     btn.disabled = false;
   }

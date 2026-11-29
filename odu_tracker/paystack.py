@@ -135,7 +135,14 @@ def verify(cfg, reference: str):
         return False, {}, (f"Paystack error {exc.code}"
                            + (f": {detail}" if detail else ""))
     except Exception as exc:                      # noqa: BLE001 - offline, DNS…
-        return False, {}, f"cannot reach Paystack ({type(exc).__name__})"
+        # URLError.reason carries the actual cause: an SSL trust failure, a
+        # DNS miss or a timeout all arrive as the same bare "URLError".
+        # Reporting only the class is what let a completely missing CA
+        # store masquerade as a flaky network connection.
+        reason = str(getattr(exc, "reason", "") or "").strip() \
+            or str(exc).strip() or type(exc).__name__
+        return False, {}, (f"cannot reach Paystack "
+                           f"({type(exc).__name__}: {reason[:160]})")
 
     if currency != "NGN":
         return False, {}, f"unexpected currency {currency or '?'}"
