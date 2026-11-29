@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.6.0 MTN FibreX (ZTE) support, v1.5.0 lifetime unlock, macOS build, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v1.6.1 Android payment-confirmation fix, v1.6.0 MTN FibreX (ZTE) support, v1.5.0 lifetime unlock, macOS build, release log and how in-app updates reach your install.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -36,7 +36,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.6.0</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.6.1</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -50,14 +50,15 @@
     <h2 class="reveal">Every update, <span class="hl">in one place</span></h2>
     <p class="section-sub reveal">
       What changed, what's shipping, and how it reaches your install. This page
-      is the single source of truth: <b>v1.6.0 adds MTN FibreX (ZTE gateway)
-      support</b>, downloads are <b>open</b>, the <b>24-hour free trial</b> is
-      live, and payments run live on Paystack - one <b>₦2,500</b> charge
-      unlocks everything.
+      is the single source of truth: <b>v1.6.1 fixes payment confirmation on
+      Android</b>, <b>v1.6.0 added MTN FibreX (ZTE gateway) support</b>,
+      downloads are <b>open</b>, the <b>24-hour free trial</b> is live, and
+      payments run live on Paystack - one <b>₦2,500</b> charge unlocks
+      everything.
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.6.0</span>
+      <span class="up-chip ok"><i></i>Current build · v1.6.1</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -65,13 +66,15 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.6.0 is ready to install</b>
+      <b>↓ v1.6.1 is ready to install</b>
       <span>All five installers are built, CI-green and live: Windows setup +
         portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK - and
         two ways to run it on a <b>Chromebook</b> (the APK via ADB, or the .deb
-        inside Chrome OS's built-in Linux). This is the first build that also
-        reads an <b>MTN FibreX</b> gateway. First launch opens a <b>24-hour free
-        trial</b> before the one-time ₦2,500 unlock.</span>
+        inside Chrome OS's built-in Linux). Android owners should install this
+        one: it fixes <b>payment confirmation failing after the money had
+        already left</b>. Installing over the old APK keeps your licence.
+        First launch opens a <b>24-hour free trial</b> before the one-time
+        ₦2,500 unlock.</span>
       <div class="upd-cta">
         <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
         <a class="btn btn-black" href="index.html#fibrex">FIBREX DOWNLOADS →</a>
@@ -90,9 +93,39 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
+          <h3 class="tl-ver">v1.6.1</h3>
+          <span class="tl-date">29 Nov 2026</span>
+          <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Android payment confirmation fixed</b> - an APK install had no
+              usable certificate store, so confirming a card or transfer
+              payment failed with a bare network error even though the money
+              had already left. The app now carries its own trusted
+              certificates, so verification reaches Paystack and the licence
+              is written.</li>
+          <li><b>Money-safe messaging</b> - if verification still fails, the
+              app now says the payment is safe and that tapping I'VE PAID
+              again cannot charge twice (verifying only re-reads the
+              transaction). The technical reason is kept in the event log.</li>
+          <li><b>Real error reasons</b> - network failures used to collapse
+              into "URLError", which made a broken certificate store look
+              like bad wifi. The actual cause now survives into the message
+              and the log.</li>
+          <li><b>Release guard</b> - CI now refuses to publish an APK whose
+              payload has no certificate bundle, so this class of bug cannot
+              ship again.</li>
+          <li><b>Forced minimum version: 1.6.1</b> - installs older than this
+              show UPDATE REQUIRED on launch (desktop and Chromebook .deb).
+              On Android, install the new APK over the old one; your licence
+              is kept.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
           <h3 class="tl-ver">v1.6.0</h3>
           <span class="tl-date">28 Nov 2026</span>
-          <span class="wn-tag">CURRENT</span>
         </div>
         <ul>
           <li><b>MTN FibreX (ZTE) support</b> - a second router driver for
@@ -215,7 +248,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.5.0</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.6.1</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
