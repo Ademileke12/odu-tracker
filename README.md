@@ -204,6 +204,12 @@ odu-tracker/
   stays as fallback. *Restore router default* puts back exactly what was
   configured before (saved on first change). Devices pick new DNS on lease
   renewal (toggle Wi-Fi to refresh).
+- **Monthly report card**: the *Report* chip (top bar, and under Account on
+  the Android page) turns the month into a shareable image - usage total,
+  plan meter, daily bars, devices seen, top device and domain, vouchers,
+  speed and alerts, with the ODU logo, app name and site link on it.
+  Six colour themes, a 4:5 feed or 9:16 story crop, drawn in the browser
+  on Canvas so desktop and the app export the exact same picture.
 - **Reset usage from now** now clears the router's own statistics through the
   firmware path (`cmd 337 POST statisticsReset=1`) and keeps a local baseline
   as fallback.

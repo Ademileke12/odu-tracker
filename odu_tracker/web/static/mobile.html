@@ -518,6 +518,7 @@ nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
       <div class="mini"><span>Router</span><b id="mRoute">…</b></div>
       <div class="mini"><span>WAN IP</span><b id="mWan">…</b></div>
       <div class="mini"><span>Engine version</span><b id="mVer">…</b></div>
+      <button class="btn ghost" id="btnReport" style="margin-top:12px">MONTHLY REPORT CARD</button>
       <button class="btn ghost" id="logoutBtn" style="margin-top:12px">LOG OUT</button>
       <button class="btn warn" id="resetBtn" style="margin-top:8px">RESET ALL USAGE</button>
       <p style="font-size:11px;color:var(--faint);margin-top:8px;line-height:1.5">
@@ -542,6 +543,7 @@ nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
 
 <div id="toast"></div>
 
+<script src="/static/report.js"></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);

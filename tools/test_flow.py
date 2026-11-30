@@ -809,6 +809,94 @@ def test_trial():
           "                            clock ban, server anti-reinstall)")
 
 
+def test_report_card():
+    """v1.7.0 - the shareable monthly report card.
+
+    /api/report has to aggregate a month straight from the tables the
+    poller already fills (usage, snapshots, devices, sites, vouchers,
+    speed tests, alerts) without asking the router for anything, and it
+    has to stay behind the same auth + paywall as every other data route.
+
+    Everything is seeded into a long-finished month so the assertions are
+    exact: no other test writes to March 2000, so counts there are ours
+    alone rather than "at least one of ours mixed with somebody else's".
+    """
+    from odu_tracker import app_license
+    cfg = Config()
+    cfg.set("app_license", {"code": app_license.expected_code()}, persist=False)
+    from odu_tracker.web.app import create_app
+    app = create_app(cfg, Poller(cfg))
+    c = app.test_client()
+
+    r = c.get("/api/report")
+    assert r.status_code == 401, (r.status_code, r.get_json())
+
+    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}):
+        c.post("/api/login", json={"password": "x"})
+
+    # March 2000: 31 days, and no other test in this suite writes there
+    d1 = time.mktime((2000, 3, 5, 6, 0, 0, 0, 0, -1))
+    d2 = time.mktime((2000, 3, 6, 6, 0, 0, 0, 0, -1))
+    mac = "AA:BB:CC:00:00:99"
+
+    store.add_usage_sample(d1, 10.0, "GB", 250)      # 10.0 -> 15.5 = one bucket
+    store.add_usage_sample(d2, 15.5, "GB", 250)
+    store.add_usage_sample(store.now() + 5, 10.0, "GB", 250)   # latest = the plan
+    store.exec("INSERT INTO snapshots(ts, mac, ip, iface) VALUES(?,?,?,?)",
+               (d1, mac, "192.168.0.77", "wlan1"))
+    store.upsert_device({"mac": mac, "ts": d1, "ip": "192.168.0.77",
+                         "iface": "wlan1", "hostname": "Report-Phone"})
+    store.add_site(d1, "192.168.0.77", mac, "report-test.example")
+    store.add_site(d2, "192.168.0.77", mac, "report-test.example")
+    store.exec("INSERT INTO vouchers(code, quota_mb, created_at) VALUES(?,?,?)",
+               ("RCTEST1", 500, d1))
+    store.exec("INSERT INTO voucher_claims(code, mac, claimed_at) VALUES(?,?,?)",
+               ("RCTEST1", "AA:BB:CC:00:00:98", d2))
+    store.add_speed_test({"ts": d1, "down_mbps": 20.0, "up_mbps": 10.0, "ping_ms": 40})
+    store.add_speed_test({"ts": d2, "down_mbps": 30.0, "up_mbps": 20.0, "ping_ms": 60})
+    # add_alert stamps its own ts, so insert directly to land in March 2000
+    store.exec("INSERT INTO alerts(ts, level, title, detail) VALUES(?,?,?,?)",
+               (d1, "info", "report card test", "seeded for the report card"))
+
+    r = c.get("/api/report?month=2000-03")
+    assert r.status_code == 200, (r.status_code, r.get_json())
+    d = r.get_json()
+    assert d["period"] == "2000-03" and d["label"] == "March 2000", d
+    assert d["days_in_month"] == 31 and d["elapsed_days"] == 31, d
+    assert d["days_tracked"] == 1, d["days_tracked"]
+    assert d["usage"]["used_gb"] == 5.5, d["usage"]      # 15.5 - 10.0
+    assert d["usage"]["plan_gb"] == 250, d["usage"]
+    assert d["usage"]["pct"] == 2.2, d["usage"]           # 5.5 / 250
+    assert d["usage"]["peak"]["gb"] == 5.5, d["usage"]
+    assert d["usage"]["series"][0]["delta"] == 5.5, d["usage"]
+    assert d["devices"] == {"seen": 1, "new": 1}, d["devices"]
+    assert d["top_device"]["hostname"] == "Report-Phone", d["top_device"]
+    assert d["top_device"]["hits"] == 2 and d["top_device"]["share"] == 1.0, d["top_device"]
+    assert d["top_domain"] == {"domain": "report-test.example", "hits": 2}, d["top_domain"]
+    assert d["vouchers"] == {"issued": 1, "claimed": 1}, d["vouchers"]
+    assert d["speed"] == {"down": 25.0, "up": 15.0, "ping": 50, "tests": 2}, d["speed"]
+    assert d["alerts"] == 1, d["alerts"]
+    assert d["has_data"] is True, d
+
+    # a month with no samples of its own reports zeros, not somebody else's
+    r = c.get("/api/report?month=2000-01")
+    d = r.get_json()
+    assert r.status_code == 200 and d["period"] == "2000-01", d
+    assert d["usage"]["used_gb"] == 0 and d["has_data"] is False, d
+    assert d["top_device"] is None and d["top_domain"] is None, d
+
+    # junk month params fall back to the current month instead of a 500
+    for bad in ("", "banana", "1999-13", "2026-02-31", "0-0"):
+        r = c.get("/api/report?month=" + bad)
+        assert r.status_code == 200, (bad, r.status_code, r.get_json())
+        t = time.localtime()
+        assert r.get_json()["period"] == f"{t.tm_year:04d}-{t.tm_mon:02d}", bad
+
+    print("report card         ok  (auth, month buckets, plan pct, top\n"
+          "                            device/domain, vouchers, speed,\n"
+          "                            alerts, empty month, junk params)")
+
+
 if __name__ == "__main__":
     test_extract_devices()
     test_parse_usage()
@@ -823,4 +911,5 @@ if __name__ == "__main__":
     test_web_api()
     test_default_deny()
     test_portal_arm_guards()
+    test_report_card()
     print("\nALL SYNTHETIC TESTS PASSED")

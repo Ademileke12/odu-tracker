@@ -481,13 +481,16 @@ def create_app(cfg: Config, poller: Poller):
             prev = r
         return jsonify({"hours": hours, "series": series})
 
-    def usage_month_to_date():
-        """Daily buckets for this calendar month, resilient to counter resets."""
+    def usage_buckets(start, end):
+        """Daily GB buckets in [start, end), resilient to counter resets.
+
+        One bucketing rule shared by the month chart and the report card,
+        so the dashboard and the shareable image can never disagree about
+        how much data a month used.
+        """
         import datetime as dt
-        t = time.localtime()
-        month_start = time.mktime((t.tm_year, t.tm_mon, 1, 0, 0, 0, 0, 0, -1))
-        rows = store.q("SELECT ts, used, unit FROM usage_samples WHERE ts>=? ORDER BY ts",
-                       (month_start,))
+        rows = store.q("SELECT ts, used, unit FROM usage_samples "
+                       "WHERE ts>=? AND ts<? ORDER BY ts", (start, end))
         byday = {}
         prev = None
         for r in rows:
@@ -500,8 +503,143 @@ def create_app(cfg: Config, poller: Poller):
             y, m, d = (int(x) for x in day.split("-"))
             series.append({"ts": time.mktime((y, m, d, 0, 0, 0, 0, 0, -1)),
                            "delta": round(byday[day], 2), "unit": "GB"})
-        return {"month": True, "series": series,
-                "first": rows[0]["ts"] if rows else None}
+        return {"series": series, "first": rows[0]["ts"] if rows else None}
+
+    def usage_month_to_date():
+        """Daily buckets for this calendar month, resilient to counter resets."""
+        t = time.localtime()
+        month_start = time.mktime((t.tm_year, t.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+        out = usage_buckets(month_start, time.time() + 1)
+        out["month"] = True
+        return out
+
+    # ------------------------------------------------------- report card
+    @app.get("/api/report")
+    @require_auth
+    def report():
+        """Numbers behind the shareable monthly report card (v1.7.0).
+
+        Pure reads of tables the poller already fills, so the card costs no
+        extra router traffic and collects nothing new. The image itself is
+        drawn in the browser (static/report.js); this only answers "what
+        were the numbers", which keeps rendering, fonts and theme choice on
+        the client where they are free.
+        """
+        import calendar as _cal
+
+        months = ("January", "February", "March", "April", "May", "June",
+                  "July", "August", "September", "October", "November",
+                  "December")
+        t = time.localtime()
+        y, m = t.tm_year, t.tm_mon
+        parts = str(request.args.get("month") or "").split("-")
+        if len(parts) == 2:                       # ?month=2026-11, junk ignored
+            try:
+                py, pm = int(parts[0]), int(parts[1])
+                if 1970 <= py <= 2100 and 1 <= pm <= 12:
+                    y, m = py, pm
+            except ValueError:
+                pass
+
+        now = time.time()
+        start = time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1))
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        next_start = time.mktime((ny, nm, 1, 0, 0, 0, 0, 0, -1))
+        end = min(next_start, now + 1)             # a finished month stops at its end
+        days_in_month = _cal.monthrange(y, m)[1]
+        if start > now:
+            elapsed = 0                            # a future month is just empty
+        elif next_start <= now:
+            elapsed = days_in_month
+        else:
+            elapsed = t.tm_mday
+
+        buck = usage_buckets(start, end)
+        series = buck["series"]
+        used = round(sum(s["delta"] for s in series), 2)
+
+        last = store.q("SELECT total, unit FROM usage_samples "
+                       "ORDER BY ts DESC LIMIT 1", fetch="one")
+        plan = None
+        if last and last["total"] not in (None, ""):
+            try:
+                plan = float(last["total"])
+            except (TypeError, ValueError):
+                plan = None
+        peak = max(series, key=lambda s: s["delta"]) if series else None
+
+        def count(sql, args):
+            row = store.q(sql, args, fetch="one")
+            return int(row["n"] or 0) if row else 0
+
+        seen = count("SELECT COUNT(DISTINCT mac) n FROM snapshots "
+                     "WHERE ts>=? AND ts<?", (start, end))
+        new_devs = count("SELECT COUNT(*) n FROM devices "
+                         "WHERE first_seen>=? AND first_seen<?", (start, end))
+        hits_total = count("SELECT COUNT(*) n FROM sites "
+                           "WHERE ts>=? AND ts<?", (start, end))
+        top_dev = store.q("SELECT s.mac AS mac, COUNT(*) AS n FROM sites s "
+                          "WHERE s.ts>=? AND s.ts<? AND s.mac IS NOT NULL AND s.mac!='' "
+                          "GROUP BY s.mac ORDER BY n DESC LIMIT 1",
+                          (start, end), fetch="one")
+        top_hostname = ""
+        if top_dev:
+            dev = store.q("SELECT last_hostname, vendor FROM devices WHERE mac=?",
+                          (top_dev["mac"],), fetch="one")
+            top_hostname = ((dev["last_hostname"] or "").strip() if dev else "")
+        top_dom = store.q("SELECT domain, COUNT(*) AS n FROM sites "
+                          "WHERE ts>=? AND ts<? AND domain IS NOT NULL AND domain!='' "
+                          "GROUP BY domain ORDER BY n DESC LIMIT 1",
+                          (start, end), fetch="one")
+        issued = count("SELECT COUNT(*) n FROM vouchers "
+                       "WHERE created_at>=? AND created_at<?", (start, end))
+        claimed = count("SELECT COUNT(*) n FROM voucher_claims "
+                        "WHERE claimed_at>=? AND claimed_at<?", (start, end))
+        spd = store.q("SELECT AVG(down_mbps) AS d, AVG(up_mbps) AS u, "
+                      "AVG(ping_ms) AS p, COUNT(*) AS n FROM speed_tests "
+                      "WHERE ts>=? AND ts<? AND down_mbps IS NOT NULL",
+                      (start, end), fetch="one")
+        alerts_n = count("SELECT COUNT(*) n FROM alerts "
+                         "WHERE ts>=? AND ts<?", (start, end))
+
+        pct = round(used / plan * 100.0, 1) if plan else None
+        # straight-line projection from what the month has used so far; the
+        # card shows it only as "on pace for", never as a promise
+        forecast = round(used / elapsed * days_in_month, 1) if (used and elapsed) else None
+        label = f"{months[m - 1]} {y}"
+        return jsonify({
+            "period": f"{y:04d}-{m:02d}",
+            "label": label,
+            "short": f"{months[m - 1][:3].upper()} {y}",
+            "generated_at": int(now),
+            "days_in_month": days_in_month,
+            "elapsed_days": elapsed,
+            "days_tracked": len(series),
+            "first_tracked": buck["first"],
+            "usage": {"used_gb": used, "plan_gb": plan, "pct": pct,
+                      "forecast_gb": forecast,
+                      "peak": ({"ts": peak["ts"], "gb": peak["delta"]}
+                               if peak else None),
+                      "series": series},
+            "devices": {"seen": seen, "new": new_devs},
+            "top_device": ({"mac": top_dev["mac"],
+                            "hostname": top_hostname,
+                            "hits": int(top_dev["n"]),
+                            "share": round(top_dev["n"] / hits_total, 3)
+                            if hits_total else None}
+                           if top_dev else None),
+            "top_domain": ({"domain": top_dom["domain"],
+                            "hits": int(top_dom["n"])} if top_dom else None),
+            "vouchers": {"issued": issued, "claimed": claimed},
+            "speed": ({"down": round(float(spd["d"] or 0), 1),
+                       "up": round(float(spd["u"] or 0), 1),
+                       "ping": round(float(spd["p"] or 0)),
+                       "tests": int(spd["n"] or 0)}
+                      if spd and spd["n"] else None),
+            "alerts": alerts_n,
+            "has_data": bool(series or seen or hits_total or issued
+                             or (spd and spd["n"])),
+        })
 
     # ------------------------------------------------------------- events
     @app.get("/api/events")

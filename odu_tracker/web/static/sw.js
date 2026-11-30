@@ -1,8 +1,9 @@
-const CACHE_NAME = "odu-tracker-v1";
+const CACHE_NAME = "odu-tracker-v2";
 const APP_SHELL = [
   "/",
   "/static/index.html",
   "/static/app.js",
+  "/static/report.js",
   "/static/style.css",
   "/manifest.webmanifest",
   "/static/icon-192.png",
