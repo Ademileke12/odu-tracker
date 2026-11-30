@@ -14,5 +14,5 @@ Features:
   - System status: signal, network type, battery (ODU has internal battery)
 """
 
-__version__ = "1.6.1"
+__version__ = "1.7.0"
 APP_NAME = "ODU Tracker"
