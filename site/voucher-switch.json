@@ -2,8 +2,8 @@
   "disabled": false,
   "banned": [],
   "message": "",
-  "min_version": "1.6.1",
-  "update_message": "Update to v1.6.1, which fixes payment confirmation on Android. It takes about a minute.",
+  "min_version": "1.7.0",
+  "update_message": "Update to v1.7.0 for the new monthly report card: your month as a shareable image, six themes. It takes about a minute.",
   "update_url": "https://odu-tracker-site.vercel.app/#download",
-  "updated": "2026-11-29"
+  "updated": "2026-11-30"
 }
