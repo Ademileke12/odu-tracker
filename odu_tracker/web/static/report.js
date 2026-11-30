@@ -393,24 +393,27 @@
       label(ctx, "GB", x + bw + 16 * S, baseY - 4 * S, {
         font: "600 " + Math.round(42 * S) + "px " + DISPLAY, color: th.muted });
 
-      /* quota bar */
-      var barY = hy + heroH - 70 * S, barH = 16 * S;
-      rr(ctx, x, barY, w, barH, barH / 2);
-      ctx.fillStyle = th.track;
-      ctx.fill();
+      /* quota bar: drawn only when a plan is known. An empty track with
+         no plan behind it reads as "0% used", which would be a lie. */
       var pct = u.pct == null ? 0 : Math.max(0, Math.min(100, u.pct));
-      if (pct > 0) {
-        var fillW = Math.max(barH, w * pct / 100);
-        var fg = ctx.createLinearGradient(x, 0, x + fillW, 0);
-        fg.addColorStop(0, th.acc[1]);
-        fg.addColorStop(1, th.acc[0]);
-        ctx.save();
-        ctx.shadowColor = th.acc[0];
-        ctx.shadowBlur = 22 * S;
-        rr(ctx, x, barY, fillW, barH, barH / 2);
-        ctx.fillStyle = fg;
+      if (u.pct != null) {
+        var barY = hy + heroH - 70 * S, barH = 16 * S;
+        rr(ctx, x, barY, w, barH, barH / 2);
+        ctx.fillStyle = th.track;
         ctx.fill();
-        ctx.restore();
+        if (pct > 0) {
+          var fillW = Math.max(barH, w * pct / 100);
+          var fg = ctx.createLinearGradient(x, 0, x + fillW, 0);
+          fg.addColorStop(0, th.acc[1]);
+          fg.addColorStop(1, th.acc[0]);
+          ctx.save();
+          ctx.shadowColor = th.acc[0];
+          ctx.shadowBlur = 22 * S;
+          rr(ctx, x, barY, fillW, barH, barH / 2);
+          ctx.fillStyle = fg;
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       /* sub line: plan + projection, or the honest "not enough yet" */
