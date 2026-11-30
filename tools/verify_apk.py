@@ -256,6 +256,12 @@ def main() -> int:
                     "android_app/diagnostics.pyc",  # on-device crash reporting
                     "odu_tracker/web/app.pyc",
                     "odu_tracker/web/static/index.html",
+                    "odu_tracker/web/static/app.js",
+                    # v1.7.0: the report card is drawn in the browser, so if
+                    # either file drops out of the payload the button 404s
+                    # and the feature silently does not exist on phones
+                    "odu_tracker/web/static/report.js",
+                    "odu_tracker/web/static/mobile.html",
                 )
                 missing = [r for r in required if not has(r)]
                 if missing:
