@@ -492,9 +492,57 @@ def gate_status(router) -> dict:
     return out
 
 
-def kick_unclaimed_devices(router, exempt_macs=(), deny_secs=4.0,
+KICK_DEVICE_KEYS = ("dhcp_list_info", "datas", "data_list", "list",
+                    "clients", "sta_list", "associated_dev_list")
+KICK_MAC_KEYS = ("mac", "mac_addr", "MacAddr", "sta_mac", "MACAddress")
+KICK_IP_KEYS = ("ip", "ip_addr", "IpAddr", "sta_ip", "ipAddress")
+
+
+def _kick_connected_list(router) -> list:
+    """Tolerant read of the live connected-client list (cmd 223).
+
+    The firmware revisions disagree on the shape: the list may sit at the
+    top level or nested under "data", under any of several key names, and
+    the per-entry MAC/IP keys vary too. A strict .get("dhcp_list_info")
+    returns nothing on some boxes and the kick then silently does nothing.
+    """
+    try:
+        resp = router.cmd(223, "GET") or {}
+    except Exception:
+        return []
+    out = []
+    containers = []
+    if isinstance(resp.get("data"), dict):
+        containers.append(resp["data"])
+    containers.append(resp)
+    for data in containers:
+        for key in KICK_DEVICE_KEYS:
+            items = data.get(key)
+            if isinstance(items, list) and items:
+                for raw in items:
+                    if not isinstance(raw, dict):
+                        continue
+                    mac = raw.get("mac")
+                    for k in KICK_MAC_KEYS:
+                        if raw.get(k):
+                            mac = raw[k]
+                            break
+                    ip = ""
+                    for k in KICK_IP_KEYS:
+                        if raw.get(k):
+                            ip = raw[k]
+                            break
+                    m = normalize_mac(str(mac or ""))
+                    if m:
+                        out.append({"mac": m, "ip": str(ip or "")})
+        if out:
+            break
+    return out
+
+
+def kick_unclaimed_devices(router, exempt_macs=(), deny_secs=6.0,
                            already_claimed=None, exhausted=None,
-                           manual_blocked=None) -> dict:
+                           manual_blocked=None, extra_devices=()) -> dict:
     """Force already-connected devices to re-associate so their reconnect
     runs DHCP and inherits this machine as DNS.
 
@@ -510,19 +558,45 @@ def kick_unclaimed_devices(router, exempt_macs=(), deny_secs=4.0,
     Only devices that NEED the portal are touched: no active voucher claim
     (or their claim is exhausted), not manually blocked (that deny stays),
     not the enforcement host / router. cmd 278 is Wi-Fi only - wired clients
-    must wait out their lease.
+    must wait out their lease. `extra_devices` (from the tracker's own
+    recent-sightings table) is merged in, because some firmware revisions
+    return an empty client list to cmd 223 while the dashboard's device
+    radar still sees everyone.
+
+    Every outcome is reported: `stage` tells where the device list came
+    from, and a deny that doesn't land in the router's filter is counted
+    in `failed` rather than assumed to have kicked anyone.
     """
-    out = {"kicked": [], "skipped": [], "failed": [], "ok": True}
+    out = {"kicked": [], "skipped": [], "failed": [], "ok": True,
+           "stage": ""}
     try:
         if router is None or not getattr(router, "logged_in", False):
             out["ok"] = False
             out["skipped"].append("router not ready")
             return out
-        resp = router.cmd(223, "GET") or {}
-        entries = [e for e in (resp.get("dhcp_list_info") or []) if e.get("mac")]
-        if not entries:
+        entries = _kick_connected_list(router)
+        if entries:
+            out["stage"] = f"cmd 223 ({len(entries)} devices)"
+        merged = {}
+        for e in entries + [d for d in extra_devices if d.get("mac")]:
+            m = normalize_mac(str(e.get("mac") or ""))
+            if m:
+                merged.setdefault(m, str(e.get("ip") or ""))
+        if not merged:
+            # last resort: the tracker's own table, anything seen recently
+            rows = store.q(
+                "SELECT mac, last_ip FROM devices WHERE last_seen>?",
+                (int(time.time()) - 300,))
+            for r in rows:
+                m = normalize_mac(r["mac"])
+                if m:
+                    merged[m] = r["last_ip"] or ""
+            out["stage"] = f"tracker table ({len(merged)} devices)"
+        if not merged:
             out["ok"] = False
-            out["skipped"].append("no connected devices found (cmd 223)")
+            out["skipped"].append(
+                "no connected devices found anywhere (cmd 223 empty, "
+                "tracker table empty) - cannot kick")
             return out
         claimed = already_claimed if already_claimed is not None \
             else active_claim_macs()
@@ -531,24 +605,27 @@ def kick_unclaimed_devices(router, exempt_macs=(), deny_secs=4.0,
             normalize_mac(r["mac"]) for r in
             store.q("SELECT mac FROM devices WHERE blocked=1")}
         exempt = {normalize_mac(m) for m in exempt_macs} - {None, ""}
-        for e in entries:
-            mac = normalize_mac(str(e.get("mac", "")))
-            ip = str(e.get("ip") or "")
-            if not mac or mac in exempt or mac in manual:
+        for mac, ip in sorted(merged.items()):
+            if mac in exempt or mac in manual:
                 continue
             if mac in claimed and mac not in exhausted:
                 continue          # valid, unexhausted voucher: leave it alone
-            r = gate_deny(router, mac)
+            gate_deny(router, mac)
             time.sleep(max(0.0, deny_secs))
-            r2 = gate_allow(router, mac)
-            if any(isinstance(b, dict) and b.get("ok")
-                   for b in (r or {}).values()):
-                out["kicked"].append(f"{mac} ({ip})")
+            # read back: did the deny actually land? If not, the allow is
+            # pointless and the device never moved - count it, don't
+            # pretend it was kicked.
+            st = gate_status(router)
+            listed = any(mac in (band.get("macs") or [])
+                         for band in (st or {}).values()
+                         if isinstance(band, dict))
+            gate_allow(router, mac)
+            if listed:
+                out["kicked"].append(f"{mac} ({ip})" if ip else mac)
             else:
-                out["failed"].append(mac)
-        out["ok"] = not out["failed"]
-        if out["skipped"]:
-            out["ok"] = False
+                out["failed"].append(
+                    f"{mac} (deny did not stick - WPS/MESH on?)")
+        out["ok"] = not out["failed"] and not out["skipped"]
     except Exception as exc:
         out["ok"] = False
         out["failed"].append(str(exc)[:160])

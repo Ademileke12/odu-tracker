@@ -2,7 +2,7 @@
 ; Build: ISCC.exe packaging\windows\odu-tracker.iss  (or build_windows.bat)
 
 #define MyAppName "ODU Tracker"
-#define MyAppVersion "1.8.1"
+#define MyAppVersion "1.8.2"
 #define MyAppPublisher "anakincoco"
 #define MyAppURL "mailto:srimpkoyonko@gmail.com"
 #define MyAppExeName "ODU-Tracker.exe"

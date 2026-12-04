@@ -945,13 +945,21 @@ def create_app(cfg: Config, poller: Poller):
         # Close the public-resolver bypass immediately. The poller
         # self-heal does the same, but only on its next pass.
         dns_align = _align_portal_dns(my_ip, enforced=True)
+        dns_ok = bool((dns_align or {}).get("ok"))
+        if not dns_ok:
+            store.add_alert("danger", "Portal arm: DNS push failed",
+                            f"the router did not accept this machine as its "
+                            f"DNS server ({json.dumps(dns_align)[:160]}) - "
+                            f"devices keep their current DNS and the portal "
+                            f"cannot hold anyone until this succeeds. "
+                            f"Re-arm after checking the router admin page.")
         # Devices already on the LAN keep the DNS from their current lease
         # (usually a public resolver) until it renews - up to 24h. Kick each
         # unclaimed one so its reconnect runs DHCP with the portal DNS.
         def _arm_reconnect():
             poller._lift_soft_denies()      # clear stale denies first
             time.sleep(1)                   # let the lifts land
-            poller._kick_stale_clients()
+            poller._kick_stale_clients(dns_ok=dns_ok)
         threading.Thread(target=_arm_reconnect, daemon=True,
                          name="arm-kick").start()
         store.add_alert("warning", "Portal enforcement ON",

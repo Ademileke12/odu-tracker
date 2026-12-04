@@ -2,8 +2,8 @@
   "disabled": false,
   "banned": [],
   "message": "",
-  "min_version": "1.8.1",
-  "update_message": "Update to v1.8.1: FibreX (ZTE) gateways are now detected automatically - the app scans for the gateway when the default address doesn't answer, so the FibreX box shows up instead of 'no ODU found'. It takes about a minute.",
+  "min_version": "1.8.2",
+  "update_message": "Update to v1.8.2: fixes the portal-arm reconnect that could silently do nothing on some routers, and now tells you exactly what happened when you arm - which devices were reconnected, or why none were. It takes about a minute.",
   "update_url": "https://odu-tracker-site.vercel.app/#download",
   "updated": "2026-12-01"
 }

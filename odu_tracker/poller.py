@@ -487,7 +487,7 @@ class Poller:
         except Exception:
             traceback.print_exc()
 
-    def _kick_stale_clients(self):
+    def _kick_stale_clients(self, dns_ok=True):
         """Portal just armed: devices that connected BEFORE the arm are still
         using the DNS server from their old lease (often a public resolver),
         so the hijack never sees their queries and they keep browsing until
@@ -496,27 +496,54 @@ class Poller:
         Android/Windows/iOS re-run DHCP, inherit this machine as DNS, and
         land on the claim page. Wired clients (cmd 278 is Wi-Fi only) fall
         back to the short lease pushed by push_dhcp_dns.
+
+        Every outcome is alerted so a no-op kick is never silent: the
+        dashboard shows which devices moved, or exactly why none did.
         """
         try:
             if self.router is None or not self.router.logged_in:
+                store.add_alert("danger", "Portal arm: reconnect skipped",
+                                "router not logged in - devices already on "
+                                "the network were NOT reconnected, they "
+                                "keep their old DNS until their lease renews")
                 return
             if not self.feat("vouchers"):
+                return
+            if not dns_ok:
+                store.add_alert(
+                    "danger", "Portal arm: reconnect skipped",
+                    "the router refused the DHCP DNS change, so kicking "
+                    "devices now would not point them at the portal - "
+                    "check the Router DNS line in status, then re-arm")
                 return
             me = self._my_lan_ip()
             my_mac = voucher.mac_for_ip(self.router, me) if me else None
             res = voucher.kick_unclaimed_devices(
                 self.router, exempt_macs={my_mac})
+            stage = res.get("stage") or "no source"
             if res.get("kicked"):
                 store.add_alert(
                     "info", "Portal arm: stale DNS refreshed",
-                    f"reconnected {len(res['kicked'])} device(s) so they pick "
-                    f"up the portal DNS: " + ", ".join(res["kicked"]))
+                    f"reconnected {len(res['kicked'])} device(s) via {stage} "
+                    f"so they pick up the portal DNS: "
+                    + ", ".join(res["kicked"]))
             if res.get("failed"):
                 store.add_alert(
                     "danger", "Portal arm: reconnect failed",
-                    "device(s) were kicked but not cleanly re-admitted - if "
-                    "one stays off the Wi-Fi, unblock it on the Devices "
-                    "tab: " + ", ".join(map(str, res["failed"])))
+                    "these devices could NOT be disconnected - the router's "
+                    "block list did not accept them (WPS/MESH active?) or "
+                    "the write failed: " + ", ".join(map(str, res["failed"])))
+            if res.get("skipped"):
+                store.add_alert(
+                    "warning", "Portal arm: reconnect found nobody",
+                    f"the router reported no connected devices ({stage}): "
+                    + ", ".join(map(str, res["skipped"])))
+            if (not res.get("kicked") and not res.get("failed")
+                    and not res.get("skipped")):
+                store.add_alert(
+                    "info", "Portal arm: nothing to reconnect",
+                    f"every connected device ({stage}) already holds an "
+                    f"active voucher")
         except Exception:
             traceback.print_exc()
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.8.1 automatic FibreX (ZTE) gateway detection, v1.8.0 portal-arm fix that cuts already-connected devices, v1.7.0 shareable monthly report card, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v1.8.2 hardened portal-arm reconnect, v1.8.1 automatic FibreX (ZTE) gateway detection, v1.8.0 portal-arm fix that cuts already-connected devices, release log and how in-app updates reach your install.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -36,7 +36,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.8.1</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.8.2</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -60,7 +60,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.8.1</span>
+      <span class="up-chip ok"><i></i>Current build · v1.8.2</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -68,16 +68,16 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.8.1 is ready to install</b>
-      <span>All five installers are built, CI-green and live: Windows setup +
-        portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK. This
-        release fixes FibreX (ZTE) detection: the app used to probe only the
-        ODU's address (192.168.0.1), but a FibreX gateway answers elsewhere
-        (192.168.1.1 on ZTE's default) - so it showed "no ODU found" and the
-        FibreX was never detected. The app now scans the likely gateway
-        addresses automatically and adopts the one that answers, and a login
-        that fails on the remembered platform re-fingerprints the box before
-        giving up. Install over the old version - your licence is kept.</span>
+      <b>↓ v1.8.2 is ready to install</b>
+      <span>All five installers are built, CI-green and live. This release
+        hardens the portal-arm reconnect that makes already-connected devices
+        pick up the portal: it now reads the router's client list in every
+        firmware shape (some revisions answered the old question with an empty
+        list, so the reconnect silently did nothing), falls back to the
+        tracker's own device table, verifies the disconnect actually landed
+        before counting a device as moved, and the Alerts feed now says
+        exactly what happened - which devices were reconnected, or why none
+        were. Install over the old version; your licence is kept.</span>
       <div class="upd-cta">
         <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
         <a class="btn btn-black" href="index.html#fibrex">FIBREX DOWNLOADS →</a>
@@ -96,9 +96,41 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v1.8.1</h3>
+          <h3 class="tl-ver">v1.8.2</h3>
           <span class="tl-date">01 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Portal-arm reconnect reads every client-list shape</b> - the
+              v1.8.0 reconnect asked the router for its connected-device list
+              one specific way; firmware revisions that answer with the list
+              nested under <code>data</code> or under different key names
+              returned nothing, and the reconnect silently did nothing -
+              devices stayed online with their old DNS after arming. The list
+              is now read tolerantly (top-level or nested, all known key and
+              field variants), and the tracker's own device table backs it up
+              when the router answers empty.</li>
+          <li><b>The disconnect is verified, not assumed</b> - after the brief
+              block, the router's filter is read back: a device whose deny did
+              not land (WPS/MESH active, write refused) is reported as failed
+              instead of counted as reconnected. The deny window also grew
+              from 4 to 6 seconds.</li>
+          <li><b>Arming now tells you what happened</b> - the Alerts feed gets
+              an entry for every outcome: which devices were reconnected (and
+              via which source), which could not be blocked and why, when the
+              router reported nobody connected, when the DHCP DNS change was
+              refused (devices then cannot be held until it succeeds), and
+              when every connected device already holds an active voucher.</li>
+          <li><b>Forced minimum version: 1.8.2</b> - installs older than this
+              show UPDATE REQUIRED on launch. Install the new build over the
+              old one; your licence is kept.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v1.8.1</h3>
+          <span class="tl-date">01 Dec 2026</span>
         </div>
         <ul>
           <li><b>FibreX gateways are now detected automatically</b> - the app
@@ -119,7 +151,7 @@
           <li><b>"No ODU found" screen explains the scan</b> - the retry text
               mentions that gateway addresses are being scanned too, so
               FibreX owners aren't pointed at the ODU's address alone.</li>
-          <li><b>Forced minimum version: 1.8.1</b> - installs older than this
+          <li><b>Forced minimum version at the time: 1.8.1</b> - installs older than this
               show UPDATE REQUIRED on launch. Install the new build over the
               old one; your licence is kept.</li>
         </ul>
@@ -344,7 +376,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.1</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.2</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
