@@ -272,9 +272,14 @@ def test_zte_driver():
     mc = create_app(mcfg, Poller(mcfg)).test_client()
 
     def _meta(kind):
+        # probe_gateways must be pinned: the arm of gateway discovery
+        # would otherwise SCAN the real network (this test machine's
+        # own gateway can answer on 192.168.1.1 and adopt a kind)
         with mock.patch("socket.create_connection") as cc, \
                 mock.patch("odu_tracker.web.app.probe_kind",
-                           return_value=(True, kind)):
+                           return_value=(True, kind)), \
+                mock.patch("odu_tracker.web.app.probe_gateways",
+                           return_value=("", "")):
             cc.return_value.close = lambda: None
             return mc.get("/api/meta").get_json()
 
@@ -439,6 +444,315 @@ def test_sites_flow():
     print("sites storage        ok")
 
 
+# ------------------------------------------------------ v1.8.x: arm
+class _FakeZltRouter:
+    """A ZLT-shaped router for the arm/kick tests: cmd 223 client list
+    (nested 'data' shape, like some revisions), cmd 278 deny/allow bands
+    and a cmd 3 DHCP config that can accept or refuse writes."""
+    def __init__(self, clients, refuse_278=False, refuse_3=False,
+                empty_223=False):
+        self.logged_in = True
+        self.features = {"zlt": True, "vouchers": True, "portal": True}
+        self.clients = clients
+        self.refuse_278 = refuse_278
+        self.refuse_3 = refuse_3
+        self.empty_223 = empty_223
+        self.gate = {"1": {"mode": "close", "macs": []},
+                     "0": {"mode": "close", "macs": []}}
+        self.dhcp = {"main_dns": "8.8.8.8", "vice_dns": "8.8.8.8",
+                    "lanIp": "192.168.0.1", "netMask": "255.255.255.0",
+                    "dhcpServer": "1", "ipBegin": "192.168.0.100",
+                    "ipEnd": "192.168.0.200", "expireTime": "24h"}
+        self.writes_3 = []
+    def cmd(self, cmd, method="GET", extra=None):
+        if cmd == 223:
+            if self.empty_223:
+                return {"data": {}}
+            return {"data": {"dhcp_list_info": [
+                {"mac": m, "ip": ip} for m, ip in self.clients]}}
+        if cmd == 278 and method == "GET":
+            st = self.gate[(extra or {}).get("subcmd")]
+            return {"datas": {"macfilter": st["mode"],
+                              "maclist": [{"mac": m} for m in st["macs"]]}}
+        if cmd == 278 and method == "POST":
+            if self.refuse_278:
+                return {"success": False, "message": "filter disabled"}
+            datas = (extra or {})["datas"]
+            self.gate[(extra or {}).get("subcmd")] = {
+                "mode": datas["macfilter"],
+                "macs": [e["mac"].lower() for e in datas["maclist"]]}
+            return {"success": True, "message": ""}
+        if cmd == 3 and method == "GET":
+            return dict(self.dhcp)
+        if cmd == 3 and method == "POST":
+            if self.refuse_3:
+                return {"success": False}
+            self.writes_3.append(dict((extra or {})))
+            self.dhcp.update({k: str(v) for k, v in (extra or {}).items()})
+            return {"success": True}
+        return {"success": True, "message": ""}
+
+
+def _seed_kick_world():
+    """Fresh vouchers/devices for an arm test. Returns claimed MAC."""
+    store.exec("DELETE FROM devices")
+    store.exec("DELETE FROM alerts")
+    from odu_tracker import voucher
+    for t in ("vouchers", "voucher_claims", "voucher_usage"):
+        store.exec(f"DELETE FROM {t}")
+    voucher.invalidate_deny_cache()
+    voucher.invalidate_usage_cache()
+    code = voucher.generate(count=1, quota_mb=100)[0]
+    voucher.claim(code, mac="AA:AA:AA:AA:AA:01", ip="192.168.0.10")
+    store.exec("INSERT INTO devices(mac, first_seen, last_seen, blocked) "
+               "VALUES(?,?,?,1)",
+               ("AA:AA:AA:AA:AA:03", store.now(), store.now()))
+    voucher.invalidate_deny_cache()
+    voucher.invalidate_usage_cache()
+    return "AA:AA:AA:AA:AA:01"
+
+
+def test_gateway_discovery():
+    """probe_gateways + _odu_probe adoption: the configured address first,
+    the usual gateway addresses after, and a found gateway is ADOPTED."""
+    from odu_tracker import router as rmod
+    from odu_tracker.web import app as webapp
+
+    fake_socket = mock.MagicMock()
+    live = set()
+    def _connect(addr, timeout=None):
+        if addr[0] in live:
+            return mock.MagicMock()
+        raise OSError("refused")
+    fake_socket.create_connection = _connect
+    fake_socket.gethostbyname_ex = lambda h: (h, [], ["192.168.9.50"])
+    fake_socket.gethostname = lambda: "testbox"
+    s = mock.MagicMock()
+    s.getsockname.return_value = ("192.168.9.50", 0)
+    fake_socket.socket = lambda *a, **k: s
+
+    # (1) nothing alive anywhere
+    with mock.patch.dict("sys.modules", {"socket": fake_socket}), \
+            mock.patch.object(rmod, "probe_kind",
+                              lambda ip, timeout=2.0, known="": (False, "")):
+        assert rmod.probe_gateways(timeout=0.05, configured="192.168.0.1") \
+            == ("", "")
+
+    # (2) a FibreX answers at 192.168.1.1
+    live.update({"192.168.1.1"})
+    with mock.patch.dict("sys.modules", {"socket": fake_socket}), \
+            mock.patch.object(rmod, "probe_kind",
+                              lambda ip, timeout=2.0, known="":
+                              (ip in live, "zte" if ip in live else "")):
+        assert rmod.probe_gateways(timeout=0.05,
+                                   configured="192.168.0.1") \
+            == ("192.168.1.1", "zte")
+
+    # (3) an HTTP server that is NEITHER platform must be skipped
+    live.update({"192.168.0.254"})
+    with mock.patch.dict("sys.modules", {"socket": fake_socket}), \
+            mock.patch.object(rmod, "probe_kind",
+                              lambda ip, timeout=2.0, known="":
+                              (ip == "192.168.1.1",
+                               "zte" if ip == "192.168.1.1" else "")):
+        assert rmod.probe_gateways(timeout=0.05,
+                                   configured="192.168.0.1") \
+            == ("192.168.1.1", "zte")
+
+    # (4) an ODU at its normal address wins via the configured ip first
+    live.clear(); live.update({"192.168.0.1"})
+    with mock.patch.dict("sys.modules", {"socket": fake_socket}), \
+            mock.patch.object(rmod, "probe_kind",
+                              lambda ip, timeout=2.0, known="":
+                              (True, "zlt" if ip == "192.168.0.1" else "")):
+        assert rmod.probe_gateways(timeout=0.05,
+                                   configured="192.168.0.1") \
+            == ("192.168.0.1", "zlt")
+
+    # (5) _odu_probe adopts a discovered gateway: /api/check reports it
+    cfg = Config()
+    cfg.set("router_ip", "192.168.0.1", persist=False)
+    cfg.set("router_kind", "", persist=False)
+    poller = Poller(cfg)
+    c = webapp.create_app(cfg, poller).test_client()
+    live.clear(); live.update({"192.168.1.1"})
+    real_cc = _connect
+    def _cc2(addr, timeout=None):
+        return real_cc(addr, timeout)
+    with mock.patch("socket.create_connection", _cc2), \
+            mock.patch.object(webapp, "probe_kind",
+                              lambda ip, timeout=2.0, known="":
+                              (ip in live, "zte" if ip in live else "")), \
+            mock.patch.object(webapp, "probe_gateways",
+                              return_value=("192.168.1.1", "zte")):
+        j = c.get("/api/check").get_json()
+    assert j.get("reachable") and j.get("kind") == "zte", j
+    assert j.get("ip") == "192.168.1.1", j
+    assert cfg.get("router_ip") == "192.168.1.1", "gateway must be adopted"
+    assert cfg.get("router_kind") == "zte", "platform must be adopted"
+    print("gateway discovery  ok  (scan adopts a found gateway, "
+          "unknown HTTP servers skipped, ODU fast path kept)")
+
+
+def test_kick_shapes():
+    """The reconnect kick reads every client-list shape, falls back to the
+    tracker table, and reports a deny that did not stick."""
+    from odu_tracker import voucher
+
+    claimed = _seed_kick_world()
+    with mock.patch("odu_tracker.voucher.time.sleep"):
+        # (1) nested 'data' shape (the v1.8.0 silent no-op)
+        r = _FakeZltRouter([("AA:AA:AA:AA:AA:01", "192.168.0.10"),
+                            ("AA:AA:AA:AA:AA:03", "192.168.0.12"),
+                            ("AA:AA:AA:AA:AA:04", "192.168.0.13")])
+        res = voucher.kick_unclaimed_devices(r, exempt_macs=())
+        assert res["stage"].startswith("cmd 223"), res
+        assert len(res["kicked"]) == 1 and "AA:AA:AA:AA:AA:04" in res["kicked"][0], res
+        assert res["failed"] == [] and res["skipped"] == [], res
+        for band in r.gate.values():
+            assert band["macs"] == [] and band["mode"] == "close", r.gate
+
+        # (2) cmd 223 empty -> tracker-table fallback kicks the recent device
+        store.exec("INSERT INTO devices(mac, first_seen, last_seen, last_ip) "
+                   "VALUES(?,?,?,?)",
+                   ("AA:AA:AA:AA:AA:06", store.now() - 60, store.now() - 5,
+                    "192.168.0.16"))
+        r2 = _FakeZltRouter([], empty_223=True)
+        res2 = voucher.kick_unclaimed_devices(r2, exempt_macs=())
+        assert res2["stage"].startswith("tracker table"), res2
+        assert len(res2["kicked"]) == 1 and "AA:AA:AA:AA:AA:06" in res2["kicked"][0], res2
+
+        # (3) a deny that does not land is FAILED, never counted as kicked
+        r3 = _FakeZltRouter([("AA:AA:AA:AA:AA:07", "192.168.0.17")],
+                            refuse_278=True)
+        res3 = voucher.kick_unclaimed_devices(r3, exempt_macs=())
+        assert res3["kicked"] == [] and len(res3["failed"]) == 1, res3
+        assert "did not stick" in res3["failed"][0], res3
+    print("kick shapes        ok  (nested list, tracker fallback, "
+          "no-op deny reported failed)")
+
+
+def test_arm_reconnect_end_to_end():
+    """Arming on a healthy stack: DNS pushed with the short lease, every
+    unclaimed connected device kicked, alerts written for each outcome."""
+    import socket as _s
+    from odu_tracker.web import app as webapp
+    from odu_tracker import voucher
+
+    claimed = _seed_kick_world()
+    cfg = Config()
+    cfg.set("portal_enforced", False, persist=False)
+    poller = Poller(cfg)
+    fake = _FakeZltRouter([("AA:AA:AA:AA:AA:01", "192.168.0.10"),
+                           ("AA:AA:AA:AA:AA:03", "192.168.0.12"),
+                           ("AA:AA:AA:AA:AA:04", "192.168.0.13")])
+    c = webapp.create_app(cfg, poller).test_client()
+    with mock.patch("odu_tracker.web.app.OduRouter.login",
+                   return_value={"ok": 1}):
+        r = c.post("/api/login", json={"password": "x"})
+        assert r.get_json().get("ok"), r.get_json()
+    # arming is a paid route: activate this device's licence (the same
+    # expected_code() path test_web_api uses)
+    from odu_tracker import app_license
+    r = c.post("/api/applicense/activate",
+               json={"code": app_license.expected_code()})
+    assert r.get_json().get("paid"), r.get_json()
+    # the fake router goes in AFTER login (login's poller.start() would
+    # open a real router object otherwise)
+    poller.router = fake
+
+    u = _s.socket(_s.AF_INET, _s.SOCK_DGRAM)
+    t = _s.socket(_s.AF_INET, _s.SOCK_STREAM)
+    u.bind(("0.0.0.0", 0)); t.bind(("0.0.0.0", 0))
+    u_port, t_port = u.getsockname()[1], t.getsockname()[1]
+    u.close(); t.close()
+    saved = (cfg.get("dns_proxy_port"), cfg.get("portal_port"))
+    try:
+        cfg.set("dns_proxy_port", u_port, persist=False)
+        cfg.set("portal_port", t_port, persist=False)
+        with mock.patch("odu_tracker.voucher.time.sleep"), \
+                mock.patch("odu_tracker.poller.time.sleep", lambda s: None), \
+                mock.patch.object(poller, "_my_lan_ip", return_value="192.168.0.2"), \
+                mock.patch("odu_tracker.voucher.mac_for_ip",
+                           lambda router, ip: None):
+            r = c.post("/api/portal/enforce", json={"enabled": True})
+            j = r.get_json()
+            assert r.status_code == 200 and j.get("ok"), (r.status_code, j)
+            assert cfg.get("portal_enforced") is True, "arm must persist"
+            my_ip = j.get("myIp")
+            assert my_ip, j
+            # the DNS push must have landed on the fake router with 2h lease
+            assert fake.dhcp["main_dns"] == my_ip, fake.dhcp
+            assert fake.dhcp["vice_dns"] == my_ip, fake.dhcp
+            assert fake.dhcp["expireTime"] == "2h", fake.dhcp
+            # wait for the reconnect thread (its sleeps are mocked away)
+            import time as _tt
+            deadline = _tt.time() + 30
+            while _tt.time() < deadline:
+                for th in __import__("threading").enumerate():
+                    if th.name == "arm-kick":
+                        th.join(timeout=5)
+                rows = store.q("SELECT title, detail FROM alerts")
+                if any("refreshed" in (a["title"] or "") for a in rows):
+                    break
+                _tt.sleep(0.2)
+            alerts = store.q("SELECT title, detail FROM alerts")
+            blob = " ".join(f"{a['title']} {a['detail'] or ''}" for a in alerts)
+            assert "stale DNS refreshed" in blob, blob
+            assert "AA:AA:AA:AA:AA:04" in blob, blob
+            kicked = [a for a in alerts if "refreshed" in (a["title"] or "")]
+            detail = kicked[0]["detail"] or ""
+            assert claimed not in detail, "claimed device must not be kicked"
+            assert "AA:AA:AA:AA:AA:03" not in detail, \
+                "manually blocked device must not be kicked"
+            # the gate is clean afterwards (everyone can rejoin)
+            for band in fake.gate.values():
+                assert band["macs"] == [], fake.gate
+    finally:
+        cfg.set("dns_proxy_port", saved[0], persist=False)
+        cfg.set("portal_port", saved[1], persist=False)
+        cfg.set("portal_enforced", False, persist=False)
+        from odu_tracker import dns_proxy as _dp
+        if _dp._singleton:
+            _dp._singleton.stop()
+    print("arm reconnect      ok  (DNS+2h lease pushed, unclaimed device "
+          "kicked, claimed/blocked left alone, alerts written)")
+
+
+def test_dhcp_lease_push():
+    """push_dhcp_dns: expire override, no-op when unchanged, and the
+    rejected-lease fallback that still lands the DNS change."""
+    cfg = Config()
+    poller = Poller(cfg)
+
+    # accepts the short lease and reports it
+    r = _FakeZltRouter([])
+    poller.router = r
+    res = poller.push_dhcp_dns("192.168.0.2", "192.168.0.2", expire="2h")
+    assert res["ok"] and res["unchanged"] is False, res
+    assert r.dhcp["expireTime"] == "2h" and r.dhcp["main_dns"] == "192.168.0.2"
+
+    # already there -> no-op, no router write
+    before = len(r.writes_3)
+    res = poller.push_dhcp_dns("192.168.0.2", "192.168.0.2", expire="2h")
+    assert res["unchanged"] is True and len(r.writes_3) == before, res
+
+    # a firmware that refuses the short lease: DNS still lands, old lease kept
+    class RefuseLease(_FakeZltRouter):
+        def cmd(self, cmd, method="GET", extra=None):
+            if cmd == 3 and method == "POST" \
+                    and str((extra or {}).get("expireTime")) != "24h":
+                return {"success": False}
+            return _FakeZltRouter.cmd(self, cmd, method, extra)
+    r2 = RefuseLease([])
+    poller.router = r2
+    res = poller.push_dhcp_dns("192.168.0.2", "192.168.0.2", expire="2h")
+    assert res["ok"] and res.get("lease_fallback"), res
+    assert r2.dhcp["main_dns"] == "192.168.0.2", r2.dhcp
+    assert r2.dhcp["expireTime"] == "24h", r2.dhcp
+    print("dhcp lease push     ok  (short lease, no-op, fallback)")
+
+
 def test_default_deny():
     """New device on the LAN = NO internet until it claims a voucher.
 
@@ -522,7 +836,8 @@ def test_portal_arm_guards():
         assert r.get_json().get("ok"), r.get_json()
 
     pushed = []
-    poller.push_dhcp_dns = lambda m, v: pushed.append((m, v)) or {"ok": True}
+    poller.push_dhcp_dns = (lambda m, v, expire=None:
+                            pushed.append((m, v, expire)) or {"ok": True})
 
     # (a) the phone may never arm
     with mock.patch.object(webapp, "on_android", return_value=True):
@@ -912,4 +1227,14 @@ if __name__ == "__main__":
     test_default_deny()
     test_portal_arm_guards()
     test_report_card()
+    # v1.8.x battery runs LAST and must leave the store clean (its
+    # voucher/device seeds would flip the paywall's licence kind)
+    test_gateway_discovery()
+    test_dhcp_lease_push()
+    test_kick_shapes()
+    test_arm_reconnect_end_to_end()
+    store.exec("DELETE FROM devices")
+    store.exec("DELETE FROM alerts")
+    for t in ("vouchers", "voucher_claims", "voucher_usage"):
+        store.exec(f"DELETE FROM {t}")
     print("\nALL SYNTHETIC TESTS PASSED")
