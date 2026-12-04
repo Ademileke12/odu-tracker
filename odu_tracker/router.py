@@ -345,3 +345,80 @@ def open_router(ip="192.168.0.1", username="admin", password="", timeout=10,
                          timeout=timeout)
     return OduRouter(ip=ip, username=username, password=password,
                      timeout=timeout)
+
+
+# ------------------------------------------------------------ discovery
+# A machine that shipped expecting the ODU at 192.168.0.1 can be plugged
+# into a FibreX (ZTE) gateway instead - which answers at 192.168.1.1. The
+# configured address must stay tried FIRST so a working setup never moves.
+GATEWAY_CANDIDATES = (
+    "192.168.1.1",      # ZTE / FibreX default
+    "192.168.0.1",      # the ODU
+    "192.168.8.1",      # Huawei-class CPE
+    "192.168.100.1",    # ZTE GPON
+    "192.168.2.1",
+    "192.168.10.1",
+    "192.168.18.1",
+    "192.168.178.1",
+    "10.0.0.138",
+    "192.168.0.254",
+)
+
+
+def _subnet_candidates():
+    """Gateway guesses derived from this machine's own LAN address."""
+    import socket
+    out = []
+    ips = []
+    try:
+        ips = list(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("8.8.8.8", 80))       # no packet leaves: routes only
+            ips.append(s.getsockname()[0])
+        finally:
+            s.close()
+    except OSError:
+        pass
+    for ip in ips:
+        if ip.startswith("127.") or not ip:
+            continue
+        base = ip.rsplit(".", 1)[0]
+        for tail in (".1", ".254"):
+            if base + tail not in out:
+                out.append(base + tail)
+    return out
+
+
+def probe_gateways(timeout=1.0, configured=""):
+    """Scan the likely gateway addresses for a ZLT (ODU) or ZTE (FibreX)
+    web UI. -> (ip, kind): kind "zlt"/"zte" when a known platform answered,
+    ("", "") when nothing did. An HTTP server that answers but doesn't
+    fingerprint as either is skipped (not the router, don't adopt it).
+
+    The configured address is fingerprinted with known="" on purpose:
+    this is also how a WRONG stored platform (machine moved between an
+    ODU and a FibreX) gets corrected - probe_kind() alone would trust the
+    stale kind and never re-check.
+    """
+    cands = []
+    for c in [configured, *_subnet_candidates(), *GATEWAY_CANDIDATES]:
+        if c and c not in cands:
+            cands.append(c)
+    for ip in cands:
+        try:
+            import socket
+            s = socket.create_connection((ip, 80), timeout=timeout)
+            s.close()
+        except OSError:
+            continue
+        try:
+            _, kind = probe_kind(ip, timeout=max(timeout, 2.0), known="")
+        except Exception:
+            kind = ""
+        if kind in ("zlt", "zte"):
+            return ip, kind
+    return "", ""

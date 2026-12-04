@@ -19,7 +19,7 @@ from odu_tracker import dns_proxy as _dp
 from odu_tracker import portal as _portal
 from odu_tracker.poller import Poller
 from odu_tracker.router import (OduRouter, RouterError, LoginLocked,
-                                open_router, probe_kind)
+                                open_router, probe_kind, probe_gateways)
 from odu_tracker.security import normalize_mac
 from odu_tracker import voucher
 from odu_tracker import license as voucher_license
@@ -124,18 +124,41 @@ def create_app(cfg: Config, poller: Poller):
         remember = bool((request.json or {}).get("remember", True))
         if not pw:
             return jsonify({"error": "password required"}), 400
-        probe = open_router(ip=cfg.get("router_ip"),
-                            username=cfg.get("router_username") or "admin",
-                            password=pw,
-                            kind=cfg.get("router_kind") or "")
+
+        def _open():
+            return open_router(ip=cfg.get("router_ip"),
+                               username=cfg.get("router_username") or "admin",
+                               password=pw,
+                               kind=cfg.get("router_kind") or "")
+
+        # gateway discovery first: adopts router_ip/router_kind when the
+        # configured address is dead (FibreX at 192.168.1.1 etc.) or the
+        # stored platform is stale
+        _odu_probe()
+        probe = _open()
         try:
             probe.login(pw)
         except LoginLocked as exc:
             return jsonify({"error": f"router login locked ({exc.seconds_left}s left)"}), 429
-        except RouterError as exc:
-            return jsonify({"error": str(exc)}), 401
-        except Exception:
-            return jsonify({"error": f"cannot reach router at {cfg.get('router_ip')}"}), 502
+        except Exception as exc:
+            # A reachable gateway that won't log in may be the OTHER
+            # platform: this machine moved between an ODU and a FibreX and
+            # the stored kind (or a scan that trusted it) is wrong. Clear
+            # the kind, re-fingerprint from scratch, retry once.
+            old_kind = cfg.get("router_kind") or ""
+            cfg.set("router_kind", "")
+            _odu_probe()
+            if not (cfg.get("router_kind") or ""):
+                cfg.set("router_kind", old_kind)   # nothing better found
+            retry = _open()
+            if getattr(retry, "kind", "") != getattr(probe, "kind", ""):
+                try:
+                    retry.login(pw)
+                except Exception as exc2:
+                    return jsonify({"error": str(exc2)}), 401
+                probe = retry
+            else:
+                return jsonify({"error": str(exc)}), 401
         # success: store, start poller
         cfg.password = pw
         cfg.set("setup_done", True)
@@ -167,12 +190,20 @@ def create_app(cfg: Config, poller: Poller):
                      "ODU / ZLT - FibreX-class routers are monitor-only)",
         }), 501
 
-    def _odu_probe(ip=None, timeout=2.5):
-        """(tcp_ok, supported, kind) - is the router at ip up, and does it
-        speak ZLT (ODU) or ZTE LuQUID (FibreX class)?
+    def _odu_probe(ip=None, timeout=2.5, scan=True):
+        """(tcp_ok, supported, kind, ip) - is the router at the configured
+        address up, and does it speak ZLT (ODU) or ZTE LuQUID (FibreX class)?
 
         `supported` is True for either known platform: the UI's
         "no ODU found" screen must not fire on a working FibreX gateway.
+        When the configured address is dead (or answers nothing the app
+        recognizes), the likely gateway addresses - this machine's own
+        subnet plus the usual vendor defaults - are scanned, and a newly
+        found gateway is ADOPTED (router_ip / router_kind updated), so a
+        FibreX box at 192.168.1.1 is picked up on a machine that shipped
+        expecting the ODU's 192.168.0.1. The scan only runs when the
+        configured address did not already identify, so a working setup
+        never moves.
         """
         ip = ip or cfg.get("router_ip")
         import socket as _s
@@ -180,19 +211,47 @@ def create_app(cfg: Config, poller: Poller):
             s = _s.create_connection((ip, 80), timeout=timeout)
             s.close()
         except OSError:
-            return False, False, ""
+            if scan:
+                try:
+                    fip, fkind = probe_gateways(timeout=1.0, configured=ip)
+                except Exception:
+                    fip, fkind = "", ""
+                if fkind in ("zlt", "zte"):
+                    if fip and fip != ip:
+                        cfg.set("router_ip", fip)
+                    if fkind != (cfg.get("router_kind") or ""):
+                        cfg.set("router_kind", fkind)
+                    return True, True, fkind, fip
+            return False, False, "", ip
         known = cfg.get("router_kind") or ""
         try:
             tcp_ok, kind = probe_kind(ip, timeout=timeout, known=known)
         except Exception:
             tcp_ok, kind = True, ""
-        return tcp_ok, kind in ("zlt", "zte"), kind
+        if kind in ("zlt", "zte"):
+            if kind != known:
+                cfg.set("router_kind", kind)   # corrected by a fresh probe
+            return tcp_ok, True, kind, ip
+        if scan:
+            # reachable but unidentified - rescan (also corrects a stale
+            # stored kind on this same address)
+            try:
+                fip, fkind = probe_gateways(timeout=1.0, configured=ip)
+            except Exception:
+                fip, fkind = "", ""
+            if fkind in ("zlt", "zte"):
+                if fip and fip != ip:
+                    cfg.set("router_ip", fip)
+                if fkind != (cfg.get("router_kind") or ""):
+                    cfg.set("router_kind", fkind)
+                return True, True, fkind, fip
+        return tcp_ok, False, kind, ip
 
     @app.get("/api/check")
     def check_conn():
-        tcp_ok, odu, kind = _odu_probe()
+        tcp_ok, odu, kind, ip = _odu_probe()
         return jsonify({"reachable": tcp_ok, "odu": odu, "kind": kind,
-                        "ip": cfg.get("router_ip")})
+                        "ip": ip, "configured_ip": cfg.get("router_ip")})
 
     @app.post("/api/updatecheck")
     def update_check():
@@ -224,7 +283,7 @@ def create_app(cfg: Config, poller: Poller):
             app_trial.refresh(cfg, timeout=4.0)
         st = poller.status()
         lock = {"attempts_left": None, "lock_secs": None}
-        reachable, is_odu, kind = _odu_probe(timeout=3)
+        reachable, is_odu, kind, _found_ip = _odu_probe(timeout=3)
         kind = kind or (cfg.get("router_kind") or "")
         if reachable and is_odu and kind == "zlt":
             try:

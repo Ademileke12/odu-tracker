@@ -831,7 +831,7 @@ $("#noOduRetry").onclick = async () => {
       boot();
     } else {
       $("#noOduStatus").textContent =
-        `still nothing at ${c.ip || "192.168.0.1"}, are you on the ODU Wi-Fi?`;
+        `still nothing at ${c.ip || "192.168.0.1"} - the app also scans the usual gateway addresses (192.168.1.1 for FibreX, etc.). Are you on the router's Wi-Fi / Ethernet?`;
       setTimeout(() => $("#noOduStatus").textContent =
         "Waiting for the ODU network… rechecking every 4 s", 3000);
     }

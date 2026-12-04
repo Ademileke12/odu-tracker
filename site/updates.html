@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.8.0 portal-arm fix that cuts already-connected devices, v1.7.0 shareable monthly report card, v1.6.1 Android payment-confirmation fix, v1.5.0 lifetime unlock, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v1.8.1 automatic FibreX (ZTE) gateway detection, v1.8.0 portal-arm fix that cuts already-connected devices, v1.7.0 shareable monthly report card, release log and how in-app updates reach your install.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -36,7 +36,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.8.0</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.8.1</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -60,7 +60,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.8.0</span>
+      <span class="up-chip ok"><i></i>Current build · v1.8.1</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -68,14 +68,16 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.8.0 is ready to install</b>
+      <b>↓ v1.8.1 is ready to install</b>
       <span>All five installers are built, CI-green and live: Windows setup +
         portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK. This
-        release fixes the most-reported portal issue: devices connected
-        <b>before</b> you armed the gate now get cut immediately and land on
-        the voucher claim page on reconnect, instead of keeping internet from
-        their old lease settings. Install over the old version - your licence
-        and vouchers are kept.</span>
+        release fixes FibreX (ZTE) detection: the app used to probe only the
+        ODU's address (192.168.0.1), but a FibreX gateway answers elsewhere
+        (192.168.1.1 on ZTE's default) - so it showed "no ODU found" and the
+        FibreX was never detected. The app now scans the likely gateway
+        addresses automatically and adopts the one that answers, and a login
+        that fails on the remembered platform re-fingerprints the box before
+        giving up. Install over the old version - your licence is kept.</span>
       <div class="upd-cta">
         <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
         <a class="btn btn-black" href="index.html#fibrex">FIBREX DOWNLOADS →</a>
@@ -94,9 +96,39 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v1.8.0</h3>
+          <h3 class="tl-ver">v1.8.1</h3>
           <span class="tl-date">01 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>FibreX gateways are now detected automatically</b> - the app
+              only ever probed the ODU's address (192.168.0.1). A FibreX (ZTE)
+              gateway answers on its own subnet - 192.168.1.1 on ZTE's default -
+              so the probe found nothing and the app showed "no ODU found"
+              forever. The app now tries the configured address first (a
+              working ODU setup never changes), then scans this machine's own
+              subnet plus the usual vendor gateway addresses, and adopts the
+              one that fingerprints as ODU or FibreX. The detected address is
+              remembered, so the fix sticks.</li>
+          <li><b>Stale platform memories are corrected</b> - a machine that
+              moved between an ODU and a FibreX kept the old platform in its
+              config, and the stored value short-circuited re-detection. When
+              a login now fails on the remembered platform, the app clears
+              it, re-fingerprints the box from scratch and retries once
+              before reporting failure.</li>
+          <li><b>"No ODU found" screen explains the scan</b> - the retry text
+              mentions that gateway addresses are being scanned too, so
+              FibreX owners aren't pointed at the ODU's address alone.</li>
+          <li><b>Forced minimum version: 1.8.1</b> - installs older than this
+              show UPDATE REQUIRED on launch. Install the new build over the
+              old one; your licence is kept.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v1.8.0</h3>
+          <span class="tl-date">01 Dec 2026</span>
         </div>
         <ul>
           <li><b>Portal arm now cuts already-connected devices</b> - before this
@@ -120,7 +152,7 @@
               at the same moment used to overwrite each other's list. A lock
               now serializes all blocklist mutations so kicks, claims and
               manual blocks can never race each other.</li>
-          <li><b>Forced minimum version: 1.8.0</b> - installs older than this
+          <li><b>Forced minimum version at the time: 1.8.0</b> - installs older than this
               show UPDATE REQUIRED on launch. Install the new build over the
               old one; your licence and vouchers are kept.</li>
         </ul>
@@ -312,7 +344,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.0</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.1</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
