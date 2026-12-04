@@ -435,6 +435,12 @@ def _both_bands(fn):
     return results
 
 
+# cmd 278 writes are read-modify-write over the whole band list; two
+# concurrent writers would drop each other's entries (kick vs portal claim
+# vs manual block). Serialize every public gate mutation.
+GATE_LOCK = threading.RLock()
+
+
 def gate_deny(router, mac: str) -> dict:
     """Block a device on both bands (adds to the deny list)."""
     m = normalize_mac(mac or "")
@@ -452,7 +458,8 @@ def gate_deny(router, mac: str) -> dict:
         r = gate_write(router, sub, macs, "deny")
         r["mode"] = "deny"
         return r
-    return _both_bands(one)
+    with GATE_LOCK:
+        return _both_bands(one)
 
 
 def gate_allow(router, mac: str) -> dict:
@@ -470,7 +477,8 @@ def gate_allow(router, mac: str) -> dict:
         r = gate_write(router, sub, macs, new_mode)
         r["mode"] = new_mode
         return r
-    return _both_bands(one)
+    with GATE_LOCK:
+        return _both_bands(one)
 
 
 def gate_status(router) -> dict:
@@ -481,6 +489,69 @@ def gate_status(router) -> dict:
             out[band] = {"mode": mode, "macs": macs}
         except Exception as exc:
             out[band] = {"error": str(exc)[:160]}
+    return out
+
+
+def kick_unclaimed_devices(router, exempt_macs=(), deny_secs=4.0,
+                           already_claimed=None, exhausted=None,
+                           manual_blocked=None) -> dict:
+    """Force already-connected devices to re-associate so their reconnect
+    runs DHCP and inherits this machine as DNS.
+
+    Why: the portal hijack only reaches a device once its DNS queries arrive
+    here, and the router's DHCP DNS push (cmd 3) is only handed out with the
+    NEXT lease. Devices that connected BEFORE the portal was armed keep the
+    resolver from their current lease (often a public one) and browse freely
+    until that lease renews on its own. A brief cmd 278 deny DEAUTHENTICATES
+    the client (verified live), and the immediate allow re-admits it; on
+    rejoining, Android/Windows/iOS all re-run DHCP, pick up the portal DNS,
+    and land on the claim page.
+
+    Only devices that NEED the portal are touched: no active voucher claim
+    (or their claim is exhausted), not manually blocked (that deny stays),
+    not the enforcement host / router. cmd 278 is Wi-Fi only - wired clients
+    must wait out their lease.
+    """
+    out = {"kicked": [], "skipped": [], "failed": [], "ok": True}
+    try:
+        if router is None or not getattr(router, "logged_in", False):
+            out["ok"] = False
+            out["skipped"].append("router not ready")
+            return out
+        resp = router.cmd(223, "GET") or {}
+        entries = [e for e in (resp.get("dhcp_list_info") or []) if e.get("mac")]
+        if not entries:
+            out["ok"] = False
+            out["skipped"].append("no connected devices found (cmd 223)")
+            return out
+        claimed = already_claimed if already_claimed is not None \
+            else active_claim_macs()
+        exhausted = exhausted if exhausted is not None else exhausted_macs()
+        manual = manual_blocked if manual_blocked is not None else {
+            normalize_mac(r["mac"]) for r in
+            store.q("SELECT mac FROM devices WHERE blocked=1")}
+        exempt = {normalize_mac(m) for m in exempt_macs} - {None, ""}
+        for e in entries:
+            mac = normalize_mac(str(e.get("mac", "")))
+            ip = str(e.get("ip") or "")
+            if not mac or mac in exempt or mac in manual:
+                continue
+            if mac in claimed and mac not in exhausted:
+                continue          # valid, unexhausted voucher: leave it alone
+            r = gate_deny(router, mac)
+            time.sleep(max(0.0, deny_secs))
+            r2 = gate_allow(router, mac)
+            if any(isinstance(b, dict) and b.get("ok")
+                   for b in (r or {}).values()):
+                out["kicked"].append(f"{mac} ({ip})")
+            else:
+                out["failed"].append(mac)
+        out["ok"] = not out["failed"]
+        if out["skipped"]:
+            out["ok"] = False
+    except Exception as exc:
+        out["ok"] = False
+        out["failed"].append(str(exc)[:160])
     return out
 
 

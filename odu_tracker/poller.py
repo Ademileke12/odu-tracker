@@ -371,12 +371,15 @@ class Poller:
         threading.Thread(target=self._repoint_dns, daemon=True,
                          name="dns-heal").start()
 
-    def push_dhcp_dns(self, main: str, vice: str) -> dict:
+    def push_dhcp_dns(self, main: str, vice: str, expire: str = None) -> dict:
         """Set DHCP DNS (cmd 3), keeping every other field the router reported.
 
         No-op when the router already has this pair. While the portal is
         armed both servers must be this machine - a public vice DNS is an
-        open bypass of the soft cut.
+        open bypass of the soft cut. `expire` optionally shortens the lease
+        (e.g. "2h" while armed) so devices that were NOT kicked (wired
+        clients, or a failed kick) still re-learn the portal DNS at their
+        next renewal instead of holding a 24h lease from before the arm.
         """
         if self.router is None:
             return {"ok": False, "error": "no router"}
@@ -384,8 +387,11 @@ class Poller:
             return {"ok": False, "error": "router cannot push DHCP DNS "
                                           "(no ZLT cmd 3 support)"}
         cur = self.router.cmd(3, "GET") or {}
+        cur_expire = str(cur.get("expireTime") or "24h")
+        want_expire = str(expire) if expire else cur_expire
         if (str(cur.get("main_dns") or "") == main
-                and str(cur.get("vice_dns") or "") == vice):
+                and str(cur.get("vice_dns") or "") == vice
+                and cur_expire == want_expire):
             return {"ok": True, "unchanged": True,
                     "main_dns": main, "vice_dns": vice}
         payload = {
@@ -396,10 +402,19 @@ class Poller:
             "vice_dns": vice,
             "ipBegin": cur.get("ipBegin", ""),
             "ipEnd": cur.get("ipEnd", ""),
-            "expireTime": cur.get("expireTime", "24h"),
+            "expireTime": want_expire,
         }
         resp = self.router.cmd(3, "POST", payload) or {}
         ok = bool(resp.get("success"))
+        if not ok and expire and want_expire != cur_expire:
+            # firmware rejected the short lease - fall back to the lease
+            # time the router already had so the DNS push itself lands
+            payload["expireTime"] = cur_expire
+            resp = self.router.cmd(3, "POST", payload) or {}
+            ok = bool(resp.get("success"))
+            return {"ok": ok, "unchanged": False, "main_dns": main,
+                    "vice_dns": vice, "lease_fallback": True,
+                    "router_resp": resp}
         return {"ok": ok, "unchanged": False, "main_dns": main,
                 "vice_dns": vice, "router_resp": resp}
 
@@ -414,7 +429,12 @@ class Poller:
             me = self._my_lan_ip()
             if not me:
                 return
-            res = self.push_dhcp_dns(me, me)
+            # short lease while the portal is armed (same rationale as the
+            # arm endpoint: lease renewal is the only lever left for wired
+            # clients and missed kicks)
+            res = self.push_dhcp_dns(
+                me, me,
+                expire=str(self.cfg.get("portal_lease_time") or "2h"))
             ok = bool(res.get("ok"))
             if res.get("unchanged"):
                 return
@@ -464,6 +484,39 @@ class Poller:
                 store.add_alert("info", "Portal arm: device re-admitted",
                                 f"{mac} unblocked so it can rejoin and redeem "
                                 f"a voucher (ok={bool((res or {}).get('ok'))})")
+        except Exception:
+            traceback.print_exc()
+
+    def _kick_stale_clients(self):
+        """Portal just armed: devices that connected BEFORE the arm are still
+        using the DNS server from their old lease (often a public resolver),
+        so the hijack never sees their queries and they keep browsing until
+        the lease renews on its own (up to 24h). Briefly deauthenticate each
+        one (cmd 278 deny -> allow, a few seconds apart); on rejoining,
+        Android/Windows/iOS re-run DHCP, inherit this machine as DNS, and
+        land on the claim page. Wired clients (cmd 278 is Wi-Fi only) fall
+        back to the short lease pushed by push_dhcp_dns.
+        """
+        try:
+            if self.router is None or not self.router.logged_in:
+                return
+            if not self.feat("vouchers"):
+                return
+            me = self._my_lan_ip()
+            my_mac = voucher.mac_for_ip(self.router, me) if me else None
+            res = voucher.kick_unclaimed_devices(
+                self.router, exempt_macs={my_mac})
+            if res.get("kicked"):
+                store.add_alert(
+                    "info", "Portal arm: stale DNS refreshed",
+                    f"reconnected {len(res['kicked'])} device(s) so they pick "
+                    f"up the portal DNS: " + ", ".join(res["kicked"]))
+            if res.get("failed"):
+                store.add_alert(
+                    "danger", "Portal arm: reconnect failed",
+                    "device(s) were kicked but not cleanly re-admitted - if "
+                    "one stays off the Wi-Fi, unblock it on the Devices "
+                    "tab: " + ", ".join(map(str, res["failed"])))
         except Exception:
             traceback.print_exc()
 

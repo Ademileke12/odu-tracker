@@ -2,8 +2,8 @@
   "disabled": false,
   "banned": [],
   "message": "",
-  "min_version": "1.7.0",
-  "update_message": "Update to v1.7.0 for the new monthly report card: your month as a shareable image, six themes. It takes about a minute.",
+  "min_version": "1.8.0",
+  "update_message": "Update to v1.8.0: arming the portal now cuts devices that were connected before you armed it - they reconnect and need a voucher, instead of keeping internet from their old network settings. It takes about a minute.",
   "update_url": "https://odu-tracker-site.vercel.app/#download",
-  "updated": "2026-11-30"
+  "updated": "2026-12-01"
 }

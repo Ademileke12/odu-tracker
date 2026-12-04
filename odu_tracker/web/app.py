@@ -8,6 +8,7 @@ Session handling:
 import json
 import os
 import sys
+import threading
 import time
 
 from flask import Flask, jsonify, request, session, send_from_directory
@@ -885,9 +886,20 @@ def create_app(cfg: Config, poller: Poller):
         # Close the public-resolver bypass immediately. The poller
         # self-heal does the same, but only on its next pass.
         dns_align = _align_portal_dns(my_ip, enforced=True)
+        # Devices already on the LAN keep the DNS from their current lease
+        # (usually a public resolver) until it renews - up to 24h. Kick each
+        # unclaimed one so its reconnect runs DHCP with the portal DNS.
+        def _arm_reconnect():
+            poller._lift_soft_denies()      # clear stale denies first
+            time.sleep(1)                   # let the lifts land
+            poller._kick_stale_clients()
+        threading.Thread(target=_arm_reconnect, daemon=True,
+                         name="arm-kick").start()
         store.add_alert("warning", "Portal enforcement ON",
                         "unclaimed and exhausted devices now get the "
                         "voucher claim page (no public DNS fallback) - "
+                        "already-connected devices are being reconnected so "
+                        "they pick up the portal DNS - "
                         f"claim page: http://{my_ip}/")
         return jsonify({"ok": True, "enabled": True,
                         "dns_error": proxy.error, "myIp": my_ip,
@@ -904,13 +916,18 @@ def create_app(cfg: Config, poller: Poller):
             return {"ok": False, "skipped": "router not ready"}
         try:
             if enforced:
-                return poller.push_dhcp_dns(my_ip, my_ip)
+                # short lease while armed: anything the reconnect kick missed
+                # (wired clients, a failed kick) still re-learns our DNS at
+                # its next renewal instead of holding a 24h pre-arm lease
+                return poller.push_dhcp_dns(
+                    my_ip, my_ip,
+                    expire=str(cfg.get("portal_lease_time") or "2h"))
             cur = router.cmd(3, "GET") or {}
             if str(cur.get("main_dns") or "") != my_ip:
                 return {"ok": True, "unchanged": True, "skipped": "dns not ours"}
             if str(cur.get("vice_dns") or "") in ("", "8.8.8.8"):
                 return {"ok": True, "unchanged": True}
-            return poller.push_dhcp_dns(my_ip, "8.8.8.8")
+            return poller.push_dhcp_dns(my_ip, "8.8.8.8", expire="24h")
         except Exception as exc:
             return {"ok": False, "error": str(exc)[:160]}
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.7.0 shareable monthly report card, v1.6.1 Android payment-confirmation fix, v1.6.0 MTN FibreX (ZTE) support, v1.5.0 lifetime unlock, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v1.8.0 portal-arm fix that cuts already-connected devices, v1.7.0 shareable monthly report card, v1.6.1 Android payment-confirmation fix, v1.5.0 lifetime unlock, release log and how in-app updates reach your install.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -36,7 +36,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.7.0</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.8.0</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -50,16 +50,17 @@
     <h2 class="reveal">Every update, <span class="hl">in one place</span></h2>
     <p class="section-sub reveal">
       What changed, what's shipping, and how it reaches your install. This page
-      is the single source of truth: <b>v1.7.0 adds the shareable monthly
-      report card</b>, <b>v1.6.1 fixes payment confirmation on
-      Android</b>, <b>v1.6.0 added MTN FibreX (ZTE gateway) support</b>,
-      downloads are <b>open</b>, the <b>24-hour free trial</b> is live, and
-      payments run live on Paystack - one <b>₦2,500</b> charge unlocks
-      everything.
+      is the single source of truth: <b>v1.8.0 fixes the portal arm so it
+      immediately cuts devices that were already on the network</b>, <b>v1.7.0
+      added the shareable monthly report card</b>, <b>v1.6.1 fixes payment
+      confirmation on Android</b>, <b>v1.6.0 added MTN FibreX (ZTE gateway)
+      support</b>, downloads are <b>open</b>, the <b>24-hour free trial</b>
+      is live, and payments run live on Paystack - one <b>₦2,500</b> charge
+      unlocks everything.
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.7.0</span>
+      <span class="up-chip ok"><i></i>Current build · v1.8.0</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -67,15 +68,14 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.7.0 is ready to install</b>
+      <b>↓ v1.8.0 is ready to install</b>
       <span>All five installers are built, CI-green and live: Windows setup +
-        portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK - and
-        two ways to run it on a <b>Chromebook</b> (the APK via ADB, or the .deb
-        inside Chrome OS's built-in Linux). This one adds the <b>shareable
-        monthly report card</b>: pick a theme, save the PNG or share it, and it
-        carries the app name and site link. Installing over the old APK keeps
-        your licence. First launch opens a <b>24-hour free trial</b> before the
-        one-time ₦2,500 unlock.</span>
+        portable, Linux .deb, macOS Apple Silicon .dmg, the Android APK. This
+        release fixes the most-reported portal issue: devices connected
+        <b>before</b> you armed the gate now get cut immediately and land on
+        the voucher claim page on reconnect, instead of keeping internet from
+        their old lease settings. Install over the old version - your licence
+        and vouchers are kept.</span>
       <div class="upd-cta">
         <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
         <a class="btn btn-black" href="index.html#fibrex">FIBREX DOWNLOADS →</a>
@@ -94,9 +94,42 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
+          <h3 class="tl-ver">v1.8.0</h3>
+          <span class="tl-date">01 Dec 2026</span>
+          <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Portal arm now cuts already-connected devices</b> - before this
+              fix, arming the gate only reached devices that connected <em>after</em>
+              the arm. Devices on the network before you armed kept the DNS from
+              their old lease (usually a public resolver) and browsed freely until
+              that lease renewed on its own - up to 24 hours. Now arming
+              immediately deauthenticates every connected device that has no active
+              voucher, or whose voucher is exhausted. On reconnect, their phone or
+              laptop runs DHCP, picks up this machine as its DNS, and lands on the
+              voucher claim page. Manually blocked devices and the PC running the
+              app are left alone.</li>
+          <li><b>Short DHCP lease while armed</b> - when the portal is armed the
+              router's DHCP lease drops from 24 hours to 2. Any client the
+              deauth kick can't reach (wired devices, for example, since the
+              router's block list is Wi-Fi only) still re-learns the portal DNS
+              at its next renewal instead of holding pre-arm settings all day.
+              Disarming restores the router's normal lease time.</li>
+          <li><b>Gate write serialization</b> - cmd 278 (the router's device
+              block list) is a read-modify-write operation; two callers acting
+              at the same moment used to overwrite each other's list. A lock
+              now serializes all blocklist mutations so kicks, claims and
+              manual blocks can never race each other.</li>
+          <li><b>Forced minimum version: 1.8.0</b> - installs older than this
+              show UPDATE REQUIRED on launch. Install the new build over the
+              old one; your licence and vouchers are kept.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
           <h3 class="tl-ver">v1.7.0</h3>
           <span class="tl-date">30 Nov 2026</span>
-          <span class="wn-tag">CURRENT</span>
         </div>
         <ul>
           <li><b>Shareable monthly report card</b> - the Report button (top bar
@@ -115,7 +148,7 @@
           <li><b>Release guard</b> - CI now refuses to publish an APK whose
               payload is missing the report card files, so the button can
               never ship pointing at a 404.</li>
-          <li><b>Forced minimum version: 1.7.0</b> - installs older than this
+          <li><b>Forced minimum version at the time: 1.7.0</b> - installs older than this
               show UPDATE REQUIRED on launch. On Android, install the new APK
               over the old one; your licence is kept. Phones still on 1.6.0 or
               older cannot fetch the notice (the certificate bug v1.6.1
@@ -279,7 +312,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.7.0</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.0</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">

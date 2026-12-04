@@ -208,6 +208,8 @@ DEFAULTS = {
     "dns_upstream": "8.8.8.8",
     "portal_port": 80,               # captive-portal claim page
     "portal_enforced": False,        # hijack only when the admin arms it
+    "portal_lease_time": "2h",       # DHCP lease while armed: renew fast so
+                                     # pre-arm devices re-learn the portal DNS
     "nickname": "",                # friendly name for this machine's owner, unused now
     # v1.5.0 - the ₦2,500 base unlock (Paystack). The PUBLIC key ships
     # in the app (odu_tracker/paystack.py); the SECRET never does -
