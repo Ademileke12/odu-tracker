@@ -34,6 +34,7 @@
     <a href="#pricing">Pricing</a>
     <a href="#download">Download</a>
     <a href="#fibrex">FibreX</a>
+    <a href="#airtel">Airtel</a>
     <a href="#how">How it works</a>
     <a href="#support">Support</a>
   </nav>
@@ -44,12 +45,12 @@
 </header>
 
 <!-- ================================================ release announcement -->
-<div class="newsbar" id="newsbar" data-rel="v1.8.2">
-  <a class="newsbar-in" href="#download">
-    <span class="newsbar-tag">FIX</span>
-    <b>v1.8.2 update</b>
-    <span class="newsbar-txt">Portal-arm reconnect hardened: works on more router firmware and reports exactly what happened - which devices were cut, or why none were</span>
-    <span class="newsbar-go">Get v1.8.2 →</span>
+<div class="newsbar" id="newsbar" data-rel="v1.9.0">
+  <a class="newsbar-in" href="#airtel">
+    <span class="newsbar-tag">NEW</span>
+    <b>v1.9.0 update</b>
+    <span class="newsbar-txt">Airtel ODUs are supported now: sign in with your admin password and get month usage, connected devices, signal and alerts, same as on the MTN ODU</span>
+    <span class="newsbar-go">Get v1.9.0 →</span>
   </a>
   <button class="newsbar-x" id="newsbarX" aria-label="Dismiss announcement">✕</button>
 </div>
@@ -64,7 +65,7 @@
           <p class="badge"><i class="dot"></i>LOCAL-ONLY ODU MONITOR</p>
           <h1>Every GB,<br><span class="hl">accounted for.</span></h1>
           <p class="lede">
-            One installer for your <b>MTN Broadband 5G ODU</b>, month usage,
+            One installer for your <b>MTN or Airtel 5G ODU</b>, month usage,
             live speed, device radar, threat alerts and on-demand speed tests.
             <b>Everything runs on your machine.</b>
           </p>
@@ -241,46 +242,44 @@
 
   <!-- ================================================== what's new -->
   <section id="whatsnew" class="section wn">
-    <p class="kicker reveal">// RELEASE NOTES · 01 DEC 2026 · v1.8.0</p>
-    <h2 class="reveal">New in <span class="hl">v1.8.0</span></h2>
+    <p class="kicker reveal">// RELEASE NOTES · 06 DEC 2026 · v1.9.0</p>
+    <h2 class="reveal">New in <span class="hl">v1.9.0</span></h2>
     <p class="section-sub reveal">
-      v1.8.0 closes the biggest hole in the voucher gate. Until now, arming
-      the portal only reached devices that connected <b>after</b> you armed
-      it: anything already on your Wi-Fi kept the network settings from its
-      old lease and kept browsing - sometimes for a whole day. Now arming
-      <b>cuts every connected device that has no active voucher</b> and lets
-      it back on within moments, straight onto the claim page.
+      v1.9.0 adds <b>Airtel ODUs</b>. Sign in with the router's own admin
+      password and the same dashboard reads month usage, connected devices,
+      signal and alerts off an Airtel box, straight through the router's own
+      web interface. <b>Same installer, no separate download</b>, and nothing
+      leaves your LAN.
     </p>
 
     <div class="cards">
       <article class="card reveal">
-        <div class="card-ico">⚡</div>
-        <div class="wn-tag">FIX</div>
-        <h3>Arm now cuts devices already online</h3>
-        <p>When you arm the portal, every connected device with no active
-           voucher (or an exhausted one) is briefly disconnected and let back
-           on. Its reconnect picks up the portal as its DNS, so the claim
-           page is the only thing it can reach - no more free rides from
-           settings handed out before you armed.</p>
+        <div class="card-ico">📡</div>
+        <div class="wn-tag">NEW</div>
+        <h3>Airtel ODU support</h3>
+        <p>The engine now speaks Airtel's firmware as well as the MTN ODU's.
+           It negotiates the login on its own, so there is no platform to
+           pick and no setting to change: plug in, sign in with the admin
+           password, and the dashboard fills in.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">⏳</div>
-        <div class="wn-tag">FIX</div>
-        <h3>Lease shortened while armed</h3>
-        <p>The router's DHCP lease drops from 24 hours to 2 while the portal
-           is armed, so anything the reconnect can't reach (a wired client,
-           for instance) still re-learns the portal DNS at its next renewal
-           instead of holding pre-arm settings for a day. Disarming restores
-           the normal 24-hour lease.</p>
+        <div class="card-ico">⤓</div>
+        <div class="wn-tag">NEW</div>
+        <h3>One installer, both routers</h3>
+        <p>There is no separate Airtel build to hunt for. The buttons are
+           labelled <b>Airtel</b>, but the file your browser saves is still
+           <b>ODU Tracker</b>, and the app works out which ODU you have on
+           first launch. Nothing extra to configure.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">🛡</div>
-        <div class="wn-tag">FIX</div>
-        <h3>Router writes can't collide</h3>
-        <p>Blocklist writes (voucher kicks, claims and the manual Devices-tab
-           block) are serialized now, so two things acting at the same moment
-           can no longer overwrite each other's list and leave a device stuck
-           blocked - or worse, unblocked.</p>
+        <div class="card-ico">🔍</div>
+        <div class="wn-tag">NEW</div>
+        <h3>Features appear only where the router has them</h3>
+        <p>At sign-in the app asks the router which commands it actually
+           answers and hides the rest. On Airtel that means vouchers, the SIM
+           data cap, the MAC gate and the captive portal stay hidden, while
+           usage, devices, alerts and speed tests run as usual - no buttons
+           that would do nothing.</p>
       </article>
       <article class="card reveal">
         <div class="card-ico">✓</div>
@@ -288,7 +287,7 @@
         <h3>Still everything you had</h3>
         <p>The ₦2,500 lifetime unlock, the 24-hour trial, the monthly report
            card, FibreX support and the guest Wi-Fi gate are all unchanged -
-           this release is the gate getting its teeth.</p>
+           this release is the same app on one more router.</p>
       </article>
     </div>
 
@@ -405,10 +404,10 @@
 
   <!-- ================================================== download -->
   <section id="download" class="section">
-    <p class="kicker reveal">// DOWNLOADS · v1.5.0 · DIRECT INSTALLERS</p>
+    <p class="kicker reveal">// DOWNLOADS · DIRECT INSTALLERS</p>
     <h2 class="reveal">Every platform, <span class="hl">one build</span></h2>
     <p class="section-sub reveal">Grab the installer for your machine - Windows,
-      Linux, macOS, Android and Chromebook, all cut from the same v1.5.0 tag.
+      Linux, macOS, Android and Chromebook, all cut from the same release tag.
       First launch opens a <b>24-hour free trial</b>, then the one-time
       <b>₦2,500 unlock</b>. No mirrors, no sign-up: the browser saves the file
       straight from the official release.</p>
@@ -585,13 +584,108 @@
     </p>
   </section>
 
+  <!-- ================================================== airtel downloads -->
+  <section id="airtel" class="section">
+    <p class="kicker reveal">// AIRTEL ODU · ZLT FIRMWARE · DIRECT INSTALLERS</p>
+    <h2 class="reveal">Airtel ODU owners, <span class="hl">start here</span></h2>
+    <p class="section-sub reveal">Got an Airtel ODU instead of the MTN one?
+      Same app, no separate download: it signs in through the router's own
+      web interface and reports <b>month usage, connected devices, signal and
+      alerts</b>, the same as on the MTN ODU. The buttons are labelled
+      <b>Airtel</b>, but the file your browser saves is still named
+      <b>ODU Tracker</b>, for example <code>ODU-Tracker-Setup.exe</code>.
+      The engine works out which ODU you have when you sign in, so there is
+      nothing to pick and nothing extra to configure.</p>
+
+    <div class="dl-grid">
+      <article class="dl-card reveal" data-os="windows">
+        <header><span class="dl-ico">WIN</span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
+        <p class="dl-file">YOU GET <b>Airtel-Setup.exe</b></p>
+        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
+           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
+          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-Setup.exe"></span>
+        </a>
+        <p class="dl-alt">engine bundled - no Python needed ·
+          <a class="dl-link" data-asset="ODU-Tracker-Portable.exe"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Portable.exe">portable exe ↓</a></p>
+      </article>
+
+      <article class="dl-card reveal" data-os="linux">
+        <header><span class="dl-ico">LNX</span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
+        <p class="dl-file">YOU GET <b>Airtel-amd64.deb</b></p>
+        <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
+           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
+          ⤓ Download <span class="dl-size" data-asset="odu-tracker-amd64.deb"></span>
+        </a>
+        <p class="dl-alt"><code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
+      </article>
+
+      <article class="dl-card reveal" data-os="mac">
+        <header><span class="dl-ico">MAC</span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
+        <p class="dl-file">YOU GET <b>Airtel-arm64.dmg</b></p>
+        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
+           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
+          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-arm64.dmg"></span>
+        </a>
+        <p class="dl-alt">unsigned builds need <b>right-click → Open</b> the first time</p>
+      </article>
+
+      <article class="dl-card reveal" data-os="android">
+        <header><span class="dl-ico">AND</span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
+        <p class="dl-file">YOU GET <b>Airtel.apk</b></p>
+        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
+           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
+          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
+        </a>
+        <p class="dl-alt">sideload it, allow your browser to “install unknown apps”</p>
+      </article>
+
+      <article class="dl-card reveal" data-os="chromeos">
+        <header><span class="dl-ico">CBK</span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
+        <p class="dl-file">YOU GET <b>Airtel APK or .deb</b></p>
+        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
+           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
+          ⤓ Download APK <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
+        </a>
+        <p class="dl-alt"><b>Way 1 · Android app:</b> turn on
+           <b>Settings → Developers → Linux + ADB debugging</b>, then
+           <code>adb connect arc</code> and <code>adb install ODU-Tracker.apk</code>.</p>
+        <p class="dl-alt"><b>Way 2 · Linux app:</b> install the .deb in Chrome
+           OS's built-in Linux (Crostini), exactly like any Debian box:
+           <code>sudo dpkg -i odu-tracker-amd64.deb</code> ·
+           <a class="dl-link" data-asset="odu-tracker-amd64.deb"
+              href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">.deb download ↓</a></p>
+      </article>
+    </div>
+
+    <div class="warn reveal">
+      <span class="warn-badge">⚠ What differs on Airtel</span>
+      <p><b>Vouchers, the SIM data cap, the MAC gate and the captive portal
+      stay hidden on Airtel ODUs.</b> Those four are driven by the router's
+      MAC-filter commands, and Airtel's firmware does not expose them. The
+      app asks your router which commands it answers when you sign in and
+      hides the rest, so it runs Airtel in <b>monitor mode</b> instead of
+      showing buttons that would do nothing. <b>Usage, connected devices,
+      signal, alerts, the report card and speed tests all work as
+      usual.</b></p>
+    </div>
+
+    <p class="dl-note reveal">
+      Sign in with the router's own admin password (printed on the label, or
+      whatever it was changed to). The app reads from the router the same way
+      it does on the MTN ODU. Router firmware varies by revision - if a
+      reading comes back empty or the sign-in is refused, tell us the model
+      number on the label and we will align the driver.
+    </p>
+  </section>
+
   <!-- ================================================== how -->
   <section id="how" class="section band">
     <p class="kicker reveal">// FIRST START</p>
     <h2 class="reveal">Online in three steps</h2>
     <ol class="steps">
       <li class="reveal"><span class="step-n">01</span><div><b>Install</b><span>Run the installer for your platform. Everything ships inside, no Python, no Node, no admin panel.</span></div></li>
-      <li class="reveal"><span class="step-n">02</span><div><b>Connect</b><span>Join the ODU's Wi-Fi / Ethernet. The app probes <code>192.168.0.1</code> and confirms it's really your ODU.</span></div></li>
+      <li class="reveal"><span class="step-n">02</span><div><b>Connect</b><span>Join the ODU's Wi-Fi / Ethernet. The app probes the usual ODU addresses (<code>192.168.0.1</code>, <code>192.168.254.1</code>, <code>192.168.1.1</code>) and confirms it's really your ODU.</span></div></li>
       <li class="reveal"><span class="step-n">03</span><div><b>Drive</b><span>Sign in once with your ODU admin password, the app keeps its own session and starts logging immediately.</span></div></li>
     </ol>
 
@@ -640,7 +734,7 @@
       <a href="updates.html">Updates</a> ·
       <a href="mailto:srimpkoyonko@gmail.com?subject=ODU%20Tracker%20issue">Report an issue</a>
     </p>
-    <p class="fineprint">Not affiliated with MTN or ZLT. Router API reverse-engineered from the vendor's own web UI. All monitoring runs locally.</p>
+    <p class="fineprint">Not affiliated with MTN, Airtel or ZLT. Router API reverse-engineered from the vendor's own web UI. All monitoring runs locally.</p>
     <p class="hint">psst, ↑ ↑ ↓ ↓ ← → ← → B A</p>
   </footer>
 </main>

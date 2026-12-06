@@ -176,7 +176,7 @@ class Poller:
                         store.add_alert(
                             "success", "Connected to router",
                             f"Logged in as {self.router.username}@{self.router.ip}"
-                            + (" (MTN ODU / ZLT)" if self.router.kind == "zlt"
+                            + (" (ODU / ZLT)" if self.router.kind == "zlt"
                                else " (ZTE / FibreX class)"))
                     except RouterError as exc:
                         store.add_alert("danger", "Login failed", str(exc))

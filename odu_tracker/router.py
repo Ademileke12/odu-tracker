@@ -12,6 +12,12 @@ Login handshake (exactly as the web UI does):
   3. cmd 233 GET (resetLoginTime) -> refreshed "token" for subsequent POSTs
 All POST requests include the latest "token"; each POST response is followed by
 a token-refresh call (that is what the SPA's axios interceptor does).
+
+Airtel's ODU speaks the same handshake over the same endpoint but addresses
+each command by a fixed UUID instead of the numeric id - see UUID_CMDS. The
+login negotiates the two (numeric first, so the MTN platform is untouched)
+and everything else - Referer-only headers, one-shot write tokens, skipping
+stray bytes before the JSON - follows from that. See _login_as / _post.
 """
 import hashlib
 import json
@@ -82,6 +88,58 @@ CMD_PROFILE_LIST = 542
 CMD_SYS_MODE = 548
 CMD_BATTERY = 1005
 
+# --- UUID dialect (Airtel's ODU firmware) -----------------------------------
+# The same /cgi-bin/http.cgi handshake, but this firmware addresses every
+# endpoint by a fixed UUID instead of the numeric id above. Each value is an
+# endpoint address read off the device's own web app - an address, not a
+# credential; the tokens themselves are minted per login and per write and
+# never appear here. The numeric id of the same call is echoed in the reply.
+UUID_CMDS = {
+    "login_token": "3830c61a-620d-47da-ae47-33d8401401c4",   # ggignore
+    "login":       "d2aa9843-494b-4947-9621-a46ec652ecd9",
+    "logout":      "677d89ca-2e5c-4481-81e3-cb6965ae77da",
+    "write_token": "f3b70f2f-8721-48c4-87ec-22d8c92dd3c9",   # ggignore
+    "prelogin":    "835e31b3-a45a-4504-80df-586bf8a509aa",
+    "config":      "55f29f9b-20cd-4d72-ab20-63ba0b4d2a7a",
+    "loop":        "2ee26212-96cc-45d3-8f0d-808e4cde884a",
+    "status":      "f3e328b1-c743-4aaf-be88-fdb5e32d7e51",
+    "netinfo":     "89af35c9-b448-4fc7-a477-828a3e9467f8",
+    "device_info": "ece6b6d4-61c7-4dad-af23-c8249c75c58c",
+    "stations":    "5332f5ee-5be9-4843-b85f-1b251aa5f4ff",
+    "lan":         "97fc0d9d-ae10-48ae-91fd-79adcce320cf",
+    "traffic":     "24959b3c-291a-47ff-83e6-bcce57de99a3",
+}
+
+# Which of our numeric ids each UUID endpoint answers. Only the ids this app
+# actually asks for are listed; an unmapped id is sent as-is and the reply
+# (or the silence) is what the post-login capability probe grades.
+#   stations -> dhcp_list_info, the client list our device radar reads
+#   loop     -> network_state / signal_lvl / network_operator (sys status)
+#   netinfo  -> RSRP, SINR, CELL_ID, PCI, band, wan counters (signal + home)
+#   lan      -> lanIp / main_dns / vice_dns / lease (the DHCP DNS push)
+#   traffic  -> limitSize / flow_limit_unit (the plan quota meter)
+UUID_BY_CMD = {
+    CMD_WWANUP_HTTPD:     "prelogin",
+    CMD_LOGIN:            "login",
+    CMD_LOGOUT:           "logout",
+    CMD_LOGIN_LOCK:       "login_token",
+    CMD_ALL_DEVICE:       "stations",
+    CMD_SYS_STATUS:       "loop",
+    CMD_GET_NETWORK:      "netinfo",
+    CMD_HOME_INFO:        "netinfo",
+    CMD_GET_BASIC:        "config",
+    CMD_DHCP_INFO:        "lan",
+    CMD_DHCP_FILTER_DATA: "lan",
+    CMD_FLOW:             "traffic",
+    CMD_FLOW_NEW:         "traffic",
+}
+
+# Everything the UUID firmware uses for "your session is gone". All three
+# mean the same thing and all three cost a re-login, exactly like NO_AUTH -
+# the write flavour is "Invalid CSRF Token", since a write's token was minted
+# against the session that just went away.
+REAUTH_MESSAGES = ("NO_AUTH", "LOGIN_TIMEOUT", "Invalid CSRF Token")
+
 
 class RouterError(Exception):
     pass
@@ -96,6 +154,12 @@ class LoginLocked(RouterError):
         self.seconds_left = seconds_left or 0
         msg = f"Router login locked for {seconds_left}s" if seconds_left else "Router login locked"
         super().__init__(msg)
+
+
+class _DialectMismatch(RouterError):
+    """This dialect got no login token: the router is not addressing cmds
+    this way. Raised only BEFORE a password is sent, so a wrong password can
+    never burn a second login attempt on a router that counts them."""
 
 
 def _md5(text: str) -> str:
@@ -125,32 +189,94 @@ class OduRouter:
         self.session_id = ""
         self.token = ""
         self.user_level = ""
+        # dialect negotiation: "" = not confirmed yet (try numeric, then
+        # UUID); "num" = MTN ODU, "uuid" = Airtel's firmware. Confirmed by
+        # whichever handshake actually produced a login token.
+        self.dialect = ""
         self._lock = threading.RLock()
         self._http = requests.Session()
-        self._http.headers.update({"Content-Type": "application/json"})
+        self._http.headers.update({
+            "Content-Type": "application/json",
+            # Referer and nothing else. An Origin header - harmless on the
+            # MTN unit, and the obvious thing to send alongside it - makes
+            # the UUID firmware treat the request as cross-site: it answers
+            # NO_AUTH and throws the session away.
+            "Referer": f"http://{ip}/index.html",
+        })
         self.logged_in = False
 
     # ------------------------------------------------------------- transport
+    def _addr(self, cmd):
+        """The address this dialect wants for a numeric cmd id."""
+        if self.dialect == "uuid" and not isinstance(cmd, str):
+            return UUID_CMDS.get(UUID_BY_CMD.get(cmd), cmd)
+        return cmd
+
     def _post(self, payload: dict):
         with self._lock:
+            payload["cmd"] = self._addr(payload.get("cmd"))
             if payload.get("method") == "POST":
-                if self.token:
-                    payload["token" if "token" not in payload else "token"] = self.token
+                if self.dialect == "uuid":
+                    # writes carry a CSRF token and it really is one-shot:
+                    # the firmware rotates it the moment a write uses it, so
+                    # it is minted here, immediately before each POST, and
+                    # never cached - reusing a spent token costs the whole
+                    # session, not just the call. The login posts the token
+                    # it was challenged with instead.
+                    if payload.get("cmd") != UUID_CMDS["login"]:
+                        payload["token"] = self._write_token()
+                        # minting it may have re-logged in, and this
+                        # firmware hands the session id back on login -
+                        # carry the live one, not the stale one
+                        if self.session_id:
+                            payload["sessionId"] = self.session_id
+                elif self.token:
+                    payload["token"] = self.token
             body = json.dumps(payload, ensure_ascii=False)
             resp = self._http.post(self.base, data=body, timeout=self.timeout)
             resp.raise_for_status()
-            try:
-                data = resp.json()
-            except ValueError:
-                raise RouterError(f"Non-JSON response: {resp.text[:120]!r}")
+            # Some builds prefix the JSON with stray bytes; the stock web app
+            # skips to the first brace rather than trusting the whole body,
+            # so do the same.
+            raw = resp.text
+            start = raw.find("{")
+            if start >= 0:
+                try:
+                    data = json.loads(raw[start:])
+                except ValueError:
+                    data = None
+            else:
+                data = None
+            if not isinstance(data, dict):
+                raise RouterError(f"Non-JSON response: {raw[:120]!r}")
             # SPA behavior: after every POST (except cmd 233) refresh the token.
+            # The UUID firmware has no reset-login-time endpoint - its writes
+            # take a fresh one-shot token instead - so it is left alone.
             if (
                 payload.get("method") == "POST"
+                and self.dialect != "uuid"
                 and payload.get("cmd") not in (CMD_RESET_LOGIN_TIME, CMD_LOGIN)
                 and data.get("sessionId") is not None
             ):
                 self._maybe_refresh_token(data.get("sessionId") or self.session_id)
             return data
+
+    def _write_token(self, _retried=False):
+        """Mint the one-shot CSRF token every UUID-dialect write needs."""
+        try:
+            data = self._post({"cmd": UUID_CMDS["write_token"], "method": "GET",
+                               "sessionId": self.session_id or ""})
+        except RouterError:
+            data = {}
+        token = (data or {}).get("token") or ""
+        if not token and str((data or {}).get("message") or "") in REAUTH_MESSAGES:
+            if not _retried:      # lapsed session: log back in and mint again
+                self.login()
+                return self._write_token(_retried=True)
+            raise NotAuthorized("Router session lost while minting a write token")
+        if not token:
+            raise RouterError("Router did not issue a token for this change")
+        return token
 
     def _maybe_refresh_token(self, sid: str):
         try:
@@ -168,43 +294,141 @@ class OduRouter:
 
     # --------------------------------------------------------------- auth
     def login(self, password: str = None) -> dict:
-        """Full login handshake; returns the final cmd-100 dict."""
+        """Full login handshake; returns the final login dict.
+
+        The firmware family splits into two dialects that share this
+        handshake but address their endpoints differently: the MTN ODU by
+        numeric cmd, Airtel's ODU by UUID. An unconfirmed router is tried
+        numeric first (today's platform, byte-for-byte unchanged) and falls
+        back to UUID only when the handshake yields no token - never on a
+        password refusal, which must not spend a second attempt on a router
+        that counts them.
+        """
         password = password if password is not None else self.password
         with self._lock:
-            # 1) wake httpd + fetch pre-login token
-            self._silent(self.build(CMD_WWANUP_HTTPD, "GET"))
+            previous = self.dialect
+            order = (previous,) if previous else ("num", "uuid")
+            mismatch = None
+            for dialect in order:
+                self.dialect = dialect
+                try:
+                    return self._login_as(password, dialect)
+                except _DialectMismatch as exc:
+                    mismatch = exc
+                    self.dialect = previous   # nothing confirmed yet
+            raise mismatch or RouterError("Router did not provide a login token")
+
+    def _login_as(self, password: str, dialect: str) -> dict:
+        self.session_id = ""
+        self.token = ""
+        # 1) wake httpd + fetch pre-login token
+        self._silent(self.build(CMD_WWANUP_HTTPD, "GET"))
+        try:
             lock = self.build(CMD_LOGIN_LOCK, "GET")
-            token = lock.get("token") or ""
-            if not token:
-                raise RouterError("Router did not provide a login token (cmd 232)")
-            netx = lock.get("netx_login_time")
-            if lock.get("login_locked") == "1" or (netx and int(netx) > 0 and lock.get("login_locked")):
-                pass  # keep soft: SPA warns only
-            # 2) login POST (session id is client-generated)
-            sid = _ota_session_id()
-            passwd_hash = hashlib.sha256((token + password).encode()).hexdigest()
-            payload = {
-                "sessionId": sid,
-                "username": self.username,
-                "passwd": passwd_hash,
-                "isAutoUpgrade": "1",
-                "isCheckPasswd": "1",
-                "method": "POST",
-                "cmd": CMD_LOGIN,
-            }
-            data = self._post(payload)
-            if data.get("login_fail") == "fail":
-                times = data.get("login_times")
-                raise RouterError(f"Wrong password (attempts left: {times})")
-            if data.get("login_fail2") == "fail" or data.get("login_locked"):
-                raise LoginLocked(data.get("login_time"))
-            new_sid = data.get("sessionId") or sid
-            self.session_id = new_sid
-            self.user_level = str(data.get("user_level") or "")
-            self.logged_in = True
-            # keep token: refresh once like dashboard does
-            self._maybe_refresh_token(new_sid)
+        except (RouterError, requests.HTTPError) as exc:
+            # an endpoint that refuses or answers garbage is a dialect
+            # signal, not a login failure - a connection error still
+            # propagates as the reachability problem it is
+            raise _DialectMismatch(str(exc)) from exc
+        token = lock.get("token") or ""
+        if not token:
+            # nothing a login could be built from: this router does not
+            # address its commands this way (or is not answering yet).
+            raise _DialectMismatch(
+                f"no login token in the {'UUID' if dialect == 'uuid' else 'numeric'} dialect")
+        netx = lock.get("netx_login_time")
+        if lock.get("login_locked") == "1" or (netx and int(netx) > 0 and lock.get("login_locked")):
+            pass  # keep soft: SPA warns only
+        # 2) login POST (session id is client-generated)
+        sid = _ota_session_id()
+        passwd_hash = hashlib.sha256((token + password).encode()).hexdigest()
+        payload = {
+            "sessionId": sid,
+            "username": self.username,
+            "passwd": passwd_hash,
+            "isAutoUpgrade": "1",
+            "isCheckPasswd": "1",
+            "method": "POST",
+            "cmd": CMD_LOGIN,
+        }
+        if dialect == "uuid":
+            # this firmware wants the token it just handed out echoed back
+            payload["token"] = token
+        data = self._post(payload)
+        if data.get("login_fail") == "fail":
+            times = data.get("login_times")
+            raise RouterError(f"Wrong password (attempts left: {times})")
+        if data.get("login_fail2") == "fail" or data.get("login_locked"):
+            raise LoginLocked(data.get("login_time"))
+        if str(data.get("message") or "") == "alreadyLogin" and not data.get("sessionId"):
+            # this firmware keeps ONE session per account: its own web page
+            # (or another copy of this app) currently holds it
+            raise RouterError("someone else is signed in to the router - "
+                              "close its own web page, or wait for that "
+                              "session to expire")
+        new_sid = data.get("sessionId") or sid
+        self.session_id = new_sid
+        self.user_level = str(data.get("user_level") or "")
+        self.logged_in = True
+        if dialect == "uuid":
+            # no reset-login-time endpoint here: the write token is minted
+            # per POST instead (see _post). Grade what this unit can enforce
+            # while the session is fresh, so the dashboard never offers a
+            # button the firmware has no command for.
+            self._probe_features()
             return data
+        # keep token: refresh once like dashboard does
+        self._maybe_refresh_token(new_sid)
+        return data
+
+    # ------------------------------------------------- capability probing
+    # Enforcement (voucher codes, the MAC gate, the captive portal) is only
+    # as real as the commands behind it. The MTN unit answers every one of
+    # these, so it is never probed - only the UUID dialect is, and a command
+    # that comes back without its payload switches the matching feature off
+    # instead of letting the UI promise a block the router will not honour.
+    PROBE_CMDS = (3, 23, 223, 278, 337)
+    PROBE_KEYS = {
+        3:   ("lanIp", "main_dns", "ipBegin"),
+        23:  ("maclist", "macfilter", "datas"),
+        223: ("dhcp_list_info", "datas", "data_list", "list", "clients",
+              "sta_list", "associated_dev_list"),
+        278: ("datas", "maclist", "macfilter"),
+        337: ("limitSize", "mon_download_flow", "sys_used_flow",
+              "flow_limit_unit", "dl_mon_flow"),
+    }
+    # vouchers need the whole chain: read the gate (23), write it (278),
+    # see the clients it applies to (223) and meter the quota that triggers
+    # it (337). The portal additionally needs the DHCP DNS push (3) to
+    # redirect, plus 278 to bring stale leases back onto it.
+    PROBE_VOUCHERS = (3, 23, 223, 278, 337)
+    PROBE_PORTAL = (3, 278, 337)
+
+    def _probe_features(self) -> dict:
+        if getattr(self, "_probing", False):
+            return dict(self.features)
+        self._probing = True
+        try:
+            answers = {}
+            for n in self.PROBE_CMDS:
+                try:
+                    resp = self.build(n, "GET")
+                except Exception:
+                    resp = {}
+                want = set(self.PROBE_KEYS.get(n, ()))
+                found = isinstance(resp, dict) and bool(want & set(resp))
+                data = resp.get("data") if isinstance(resp, dict) else None
+                if not found and isinstance(data, dict):
+                    found = bool(want & set(data))
+                answers[n] = found
+            self.features = {
+                "zlt": True,
+                "vouchers": all(answers[n] for n in self.PROBE_VOUCHERS),
+                "portal": all(answers[n] for n in self.PROBE_PORTAL),
+            }
+            return dict(self.features)
+        finally:
+            self._probing = False
 
     def build(self, cmd: int, method: str) -> dict:
         """Build + send a command; the raw dict is returned."""
@@ -222,14 +446,16 @@ class OduRouter:
         if extra:
             payload.update(extra)
         data = self._post(payload)
-        if data.get("message") == "NO_AUTH":
+        if str(data.get("message") or "") in REAUTH_MESSAGES:
             try:
                 self.login()
             except Exception as exc:  # surface a clean error to callers
                 raise NotAuthorized(f"Re-login failed: {exc}") from exc
             if _retried:
                 return data
-            payload = dict(payload, sessionId=self.session_id, token=self.token)
+            # the retry rebuilds its payload from the original id, so it
+            # re-negotiates the address and mints a fresh write token rather
+            # than carrying over the one this attempt just spent
             return self.cmd(cmd, method, extra, _retried=True)
         return data
 
@@ -320,6 +546,16 @@ def probe_kind(ip, timeout=2.0, known=""):
             return True, "zlt"
     except Exception:
         pass
+    try:  # Airtel's ODU answers only the UUID handshake - same protocol
+        # family, different addressing - and its login-token endpoint is the
+        # one call it will make before any session exists.
+        r = OduRouter(ip=ip, timeout=timeout)
+        r.dialect = "uuid"
+        resp = r.build(CMD_LOGIN_LOCK, "GET")
+        if isinstance(resp, dict) and resp.get("token"):
+            return True, "zlt"
+    except Exception:
+        pass
     try:  # ZTE LuQUID: the root page fingerprints itself
         page = requests.get(f"http://{ip}/", timeout=timeout).text
         if any(m in page for m in ZTE_ROOT_MARKERS):
@@ -354,6 +590,7 @@ def open_router(ip="192.168.0.1", username="admin", password="", timeout=10,
 GATEWAY_CANDIDATES = (
     "192.168.1.1",      # ZTE / FibreX default
     "192.168.0.1",      # the ODU
+    "192.168.254.1",    # Airtel ODU (and its indoor unit)
     "192.168.8.1",      # Huawei-class CPE
     "192.168.100.1",    # ZTE GPON
     "192.168.2.1",

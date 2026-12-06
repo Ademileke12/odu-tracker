@@ -168,7 +168,15 @@ def create_app(cfg: Config, poller: Poller):
         poller.start()
         session["auth"] = True
         session.permanent = remember          # persistent cookie => no re-login
-        return jsonify({"ok": True})
+        # The router has just been probed for what it can actually enforce
+        # (OduRouter._probe_features). /api/meta only sees the poller's own
+        # router and that login is still running in its thread, so the probe
+        # result travels with the login response instead.
+        return jsonify({
+            "ok": True,
+            "features": getattr(probe, "features", None),
+            "router_kind": cfg.get("router_kind") or "",
+        })
 
     @app.post("/api/logout")
     @require_auth
@@ -186,8 +194,9 @@ def create_app(cfg: Config, poller: Poller):
     def _no_feat(name):
         return jsonify({
             "ok": False,
-            "error": f"not available on this router ({name} needs an MTN "
-                     "ODU / ZLT - FibreX-class routers are monitor-only)",
+            "error": f"not available on this router ({name} needs the ODU's "
+                     "MAC gate - FibreX and Airtel ODU routers are "
+                     "monitor-only)",
         }), 501
 
     def _odu_probe(ip=None, timeout=2.5, scan=True):
@@ -296,14 +305,20 @@ def create_app(cfg: Config, poller: Poller):
             except Exception:
                 pass
         # Capability flags for the UI: vouchers/portal/blocking only exist on
-        # ZLT (ODU) hardware; a confirmed ZTE gateway is monitoring only.
-        # Unknown kind ("" = fingerprint not run yet, or router offline) keeps
-        # FULL features, matching _feat()'s missing-flag default: hiding the
-        # enforcement UI from an ODU user who has not been fingerprinted would
-        # be a regression, and the server-side _feat() gates still refuse any
-        # command the connected router cannot actually perform.
+        # ODU hardware with the MAC gate; a confirmed ZTE gateway is monitoring
+        # only. Unknown kind ("" = fingerprint not run yet, or router offline)
+        # keeps FULL features, matching _feat()'s missing-flag default: hiding
+        # the enforcement UI from an ODU user who has not been fingerprinted
+        # would be a regression, and the server-side _feat() gates still refuse
+        # any command the connected router cannot actually perform.
+        # A unit that HAS answered a login carries its own probe result, and
+        # that wins: Airtel's firmware speaks the protocol but exposes no MAC
+        # gate, so it reports monitor-only instead of offering buttons that
+        # would do nothing.
+        live = getattr(getattr(poller, "router", None), "features", None) or {}
         is_zlt = kind != "zte"
-        feats = {"zlt": is_zlt, "vouchers": is_zlt, "portal": is_zlt}
+        feats = {k: is_zlt and bool(live.get(k, True))
+                 for k in ("zlt", "vouchers", "portal")}
         return jsonify({
             "setup_done": cfg.get("setup_done") and cfg.has_password,
             "authed": bool(session.get("auth")),
@@ -514,8 +529,8 @@ def create_app(cfg: Config, poller: Poller):
         """
         try:
             if not _feat("vouchers"):
-                return {"ok": False, "error": "MAC gate needs an MTN ODU "
-                                              "(ZLT) - not on this router"}
+                return {"ok": False, "error": "MAC gate needs the ODU's "
+                                              "cmd 278 - not on this router"}
             if block:
                 return voucher.gate_deny(poller.router, mac)
             return voucher.gate_allow(poller.router, mac)
@@ -1203,7 +1218,7 @@ def create_app(cfg: Config, poller: Poller):
                 out["gate"] = voucher.gate_status(poller.router)
                 out["wps"] = voucher.wps_status(poller.router)
             else:
-                out["unsupported"] = ("MAC gate/WPS need an MTN ODU (ZLT) - "
+                out["unsupported"] = ("MAC gate/WPS need the ODU's cmd 278 - "
                                       "this router is monitor-only")
         return jsonify(out)
 

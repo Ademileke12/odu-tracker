@@ -3,12 +3,15 @@
 Mocks the router layer and validates: device ingestion, risk scoring,
 usage series, web API with auth, DNS proxy parsing.
 """
+import hashlib
 import json
 import os
 import sys
 import tempfile
 import time
 import unittest.mock as mock
+
+import requests
 
 # MUST run with an isolated data dir so a mocked login never touches
 # the user's real stored password.
@@ -19,6 +22,7 @@ sys.path.insert(0, ".")
 from odu_tracker import store  # noqa: E402
 from odu_tracker.config import Config  # noqa: E402
 from odu_tracker.poller import Poller, extract_devices, parse_usage  # noqa: E402
+from odu_tracker.router import UUID_CMDS  # noqa: E402
 from odu_tracker.security import normalize_mac, risk_score, vendor_for  # noqa: E402
 
 init = store.init()
@@ -1212,6 +1216,241 @@ def test_report_card():
           "                            alerts, empty month, junk params)")
 
 
+# ---------------------------------------------------- v1.9.0: Airtel ODU
+class _FakeResp:
+    def __init__(self, text, status=200):
+        self.text = text
+        self.status_code = status
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class _FakeHttp:
+    """Stands in for requests.Session: hands every POST to `handler` and
+    records the exact JSON body that went out, so a test can assert on the
+    address, the token and the headers of every single call."""
+    def __init__(self, handler):
+        self.handler = handler
+        self.headers = {}
+        self.sent = []
+
+    def post(self, url, data=None, timeout=None):
+        payload = json.loads(data)
+        self.sent.append(payload)
+        out = self.handler(payload)
+        if not isinstance(out, str):
+            out = json.dumps(out)
+        return _FakeResp(out)
+
+
+def _airtel_unit():
+    """An Airtel ODU: refuses numeric addressing, answers only by UUID, has
+    no MAC gate (23/278) but does answer the DHCP DNS push (3), the client
+    list (223) and the plan counter (337)."""
+    state = {"logins": 0, "writes": 0, "fail_cmd": None, "fail_msg": ""}
+
+    def handler(payload):
+        cmd = payload.get("cmd")
+        if state["fail_cmd"] is not None and cmd == state["fail_cmd"]:
+            state["fail_cmd"] = None
+            return {"success": False, "message": state["fail_msg"]}
+        if cmd in (23, 278):                       # no UUID maps to these
+            return {"success": False, "message": "cmd not support"}
+        if cmd in (104, 232):                      # numeric ids mean nothing
+            return {"message": "cmd not support"}
+        if cmd == UUID_CMDS["prelogin"]:
+            return {"success": True}
+        if cmd == UUID_CMDS["login_token"]:
+            return {"success": True, "token": "T-1"}
+        if cmd == UUID_CMDS["login"]:
+            state["logins"] += 1
+            assert payload.get("token") == "T-1", payload
+            assert payload.get("passwd") == \
+                hashlib.sha256(b"T-1" + b"pw").hexdigest(), payload
+            return {"success": True, "sessionId": f"SID-{state['logins']}"}
+        if cmd == UUID_CMDS["write_token"]:
+            state["writes"] += 1
+            return {"success": True, "token": f"W-{state['writes']}"}
+        if cmd == UUID_CMDS["stations"]:
+            return {"success": True, "dhcp_list_info": [
+                {"mac": "AA:BB:CC:00:00:01", "ip": "192.168.254.10",
+                 "hostname": "phone", "interface": "wlan"}]}
+        if cmd == UUID_CMDS["lan"]:
+            return {"success": True, "lanIp": "192.168.254.1",
+                    "main_dns": "192.168.254.1", "vice_dns": ""}
+        if cmd == UUID_CMDS["traffic"]:
+            return {"success": True, "limitSize": "100",
+                    "flow_limit_unit": "1"}
+        if cmd == UUID_CMDS["loop"]:
+            return {"success": True, "networkState": "connected",
+                    "signal_lvl": "3", "network_type_str": "LTE"}
+        if cmd == UUID_CMDS["netinfo"]:
+            return {"success": True, "RSRP": "-98", "SINR": "12"}
+        return {"message": "cmd not support"}
+
+    return state, handler
+
+
+def _mtn_unit():
+    """The platform that ships today: numeric addressing, token refreshed
+    after every POST, and never capability-probed."""
+    state = {"logins": 0, "refreshes": 0, "probes": 0}
+
+    def handler(payload):
+        cmd = payload.get("cmd")
+        if cmd in (3, 23, 223, 278, 337):
+            state["probes"] += 1                    # must stay 0
+            return {"success": True, "lanIp": "192.168.0.1"}
+        if cmd == 104:
+            return {"success": "1"}
+        if cmd == 232:
+            return {"success": "1", "token": "MT-1", "netx_login_time": "0"}
+        if cmd == 100:
+            state["logins"] += 1
+            assert payload.get("passwd") == \
+                hashlib.sha256(b"MT-1" + b"pw").hexdigest(), payload
+            assert "token" not in payload, payload   # MTN never sends one
+            return {"success": True, "sessionId": "MSID"}
+        if cmd == 233:
+            state["refreshes"] += 1
+            return {"token": "MT-2"}
+        return {"success": True}
+
+    return state, handler
+
+
+def test_airtel_dialect():
+    """Airtel's ODU runs the same handshake over UUID addressing.
+
+    Guards the three things that would break it silently: the handshake
+    negotiating to UUID without ever spending a second password attempt,
+    writes minting a fresh one-shot token instead of replaying a spent one,
+    and the capability probe switching enforcement OFF rather than letting
+    the UI offer a MAC gate the firmware has no command for.
+    """
+    from odu_tracker.router import GATEWAY_CANDIDATES, OduRouter, probe_kind
+
+    # the Airtel ODU answers on its own gateway address, which discovery
+    # has to consider when the configured address is dead
+    assert "192.168.254.1" in GATEWAY_CANDIDATES, GATEWAY_CANDIDATES
+
+    # ---- negotiation, addressing, headers
+    state, handler = _airtel_unit()
+    r = OduRouter(ip="192.168.254.1", password="pw")
+    # Referer only: an Origin header makes this firmware answer NO_AUTH and
+    # drop the session on the spot. Carry the real session's headers into
+    # the fake so what is asserted here is what would go on the wire.
+    assert r._http.headers.get("Referer") == "http://192.168.254.1/index.html"
+    assert "Origin" not in r._http.headers, dict(r._http.headers)
+    http = _FakeHttp(handler)
+    http.headers.update(r._http.headers)
+    r._http = http
+
+    r.login("pw")
+    assert r.dialect == "uuid" and r.logged_in, r.dialect
+    assert r.session_id == "SID-1", r.session_id
+    # the numeric handshake was tried first and gave up BEFORE any password
+    # went out, so exactly one login POST ever reached the router
+    assert state["logins"] == 1, state
+    # no MAC gate anywhere: enforcement reports itself unavailable
+    assert r.features["vouchers"] is False and r.features["portal"] is False
+    assert r.features["zlt"] is True, r.features
+    # ...while the platform stays the ODU, so the app keeps monitoring it
+    assert r.kind == "zlt"
+
+    # reads go out on the UUID address, not the numeric id
+    out = r.cmd(223, "GET")
+    assert "dhcp_list_info" in out, out
+    assert http.sent[-1]["cmd"] == UUID_CMDS["stations"], http.sent[-1]
+
+    # every write mints a fresh one-shot token immediately before the POST
+    r.cmd(3, "POST", {"main_dns": "192.168.254.2"})
+    mint, write = http.sent[-2], http.sent[-1]
+    assert mint["cmd"] == UUID_CMDS["write_token"] and mint["method"] == "GET"
+    assert write["cmd"] == UUID_CMDS["lan"] and write["token"] == "W-1", write
+    r.cmd(3, "POST", {"main_dns": "192.168.254.2"})
+    assert http.sent[-1]["token"] == "W-2", http.sent[-1]   # never replayed
+
+    # ---- a lapsed session re-logs in, in any of its three flavours
+    for flavour in ("LOGIN_TIMEOUT", "Invalid CSRF Token"):
+        before = state["logins"]
+        state["fail_cmd"] = UUID_CMDS["loop"] if flavour == "LOGIN_TIMEOUT" \
+            else UUID_CMDS["lan"]
+        state["fail_msg"] = flavour
+        if flavour == "LOGIN_TIMEOUT":
+            assert r.cmd(113, "GET").get("networkState") == "connected"
+        else:
+            r.cmd(3, "POST", {"main_dns": "192.168.254.3"})
+            assert http.sent[-1]["token"] == \
+                f"W-{state['writes']}", (flavour, http.sent[-1])
+        assert state["logins"] > before, flavour
+
+    # ---- stray bytes before the JSON are skipped, like the stock web app
+    real_post = http.post
+
+    def junky(url, data=None, timeout=None):
+        payload = json.loads(data)
+        if payload.get("cmd") == UUID_CMDS["netinfo"]:
+            return _FakeResp("<html>boot</html>" + json.dumps(
+                {"success": True, "RSRP": "-91"}))
+        return real_post(url, data=data, timeout=timeout)
+
+    http.post = junky
+    assert r.cmd(402, "GET").get("RSRP") == "-91"
+    http.post = real_post
+
+    # ---- fingerprinting: an Airtel unit is recognised as the ODU platform
+    with mock.patch("socket.create_connection") as cc, \
+            mock.patch("odu_tracker.router.requests.Session",
+                       lambda: _FakeHttp(handler)):
+        cc.return_value.close = lambda: None
+        assert probe_kind("192.168.254.1") == (True, "zlt")
+
+    # ---- the MTN platform is untouched: numeric, refreshed, never probed
+    mstate, mhandler = _mtn_unit()
+    m = OduRouter(ip="192.168.0.1", password="pw")
+    m._http = _FakeHttp(mhandler)
+    m.login("pw")
+    assert m.dialect == "num" and m.logged_in and m.session_id == "MSID"
+    assert mstate["logins"] == 1 and mstate["probes"] == 0, mstate
+    assert mstate["refreshes"] >= 1, mstate          # token still refreshed
+    assert "features" not in m.__dict__, "MTN must never be capability-probed"
+    assert m.features == {"zlt": True, "vouchers": True, "portal": True}
+    assert m.token == "MT-2", m.token
+
+    # ---- /api/meta must not re-widen a probe result
+    from odu_tracker.web.app import create_app
+    mcfg = Config()
+    mcfg.set("router_kind", "zlt", persist=False)
+    mcfg.set("license_switch_url", "http://127.0.0.1:9/nope", persist=False)
+    mcfg.set("trial_api_url", "", persist=False)
+    mcfg.set("trial", None, persist=False)
+    p = Poller(mcfg)
+    p.router = OduRouter(ip="192.168.254.1")
+    p.router.features = {"zlt": True, "vouchers": False, "portal": False}
+    c = create_app(mcfg, p).test_client()
+    with mock.patch("socket.create_connection") as cc, \
+            mock.patch("odu_tracker.web.app.probe_kind",
+                       return_value=(True, "zlt")), \
+            mock.patch("odu_tracker.web.app.probe_gateways",
+                       return_value=("", "")):
+        cc.return_value.close = lambda: None
+        meta = c.get("/api/meta").get_json()
+    assert meta["features"] == {"zlt": True, "vouchers": False,
+                                "portal": False}, meta["features"]
+    assert meta["router_kind"] == "zlt", meta["router_kind"]
+
+    print("airtel dialect      ok  (numeric->UUID negotiation, Referer-only,\n"
+          "                            one-shot write tokens, re-auth x3,\n"
+          "                            capability probe off, MTN untouched,\n"
+          "                            fingerprint + meta merge)")
+
+
 if __name__ == "__main__":
     test_extract_devices()
     test_parse_usage()
@@ -1227,6 +1466,7 @@ if __name__ == "__main__":
     test_default_deny()
     test_portal_arm_guards()
     test_report_card()
+    test_airtel_dialect()
     # v1.8.x battery runs LAST and must leave the store clean (its
     # voucher/device seeds would flip the paywall's licence kind)
     test_gateway_discovery()

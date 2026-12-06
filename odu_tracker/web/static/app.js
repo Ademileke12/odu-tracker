@@ -883,10 +883,18 @@ $("#authForm").addEventListener("submit", async ev => {
   btn.disabled = true; btn.textContent = "Signing in…";
   $("#authErr").textContent = "";
   try {
-    await api("/api/login", {method: "POST", body: JSON.stringify({
+    const res = await api("/api/login", {method: "POST", body: JSON.stringify({
       password: $("#authPass").value,
       remember: $("#authRemember").checked,
     })});
+    // the router reports which enforcement commands it answered while it was
+    // being signed in - take them now, so tabs and buttons that firmware has
+    // no command for are hidden before they can be tapped
+    if (res && res.features) {
+      S.feat = Object.assign({zlt: true, vouchers: true, portal: true},
+                             res.features);
+      S.routerKind = res.router_kind || S.routerKind;
+    }
     enterMain();
   } catch (e) {
     $("#authErr").textContent = e.message.replace("password required", "Enter a password");
@@ -914,11 +922,14 @@ function enterMain() {
 
 /* Router capability gates: a FibreX/ZTE gateway is monitor-only - the
    Vouchers tab (codes, SIM data cap, MAC gate, captive portal) has nothing
-   to enforce there, so the tab is hidden instead of erroring on every poll. */
+   to enforce there, so the tab is hidden instead of erroring on every poll.
+   Airtel's ODU speaks the same protocol but exposes no MAC gate, so it lands
+   in the same state through OduRouter's capability probe. Set from the flag
+   rather than only hiding, so re-running it after a fresh login corrects a
+   guess made before the router had answered. */
 function applyFeatureGates() {
-  if (S.feat.vouchers) return;
   $$("[data-tabs] .navlink").forEach(el => {
-    if (el.dataset.tab === "vouchers") el.hidden = true;
+    if (el.dataset.tab === "vouchers") el.hidden = !S.feat.vouchers;
   });
 }
 
@@ -942,7 +953,7 @@ function go(tab) {
     devices:   ["Devices", "Every device this ODU has seen"],
     websites:  ["Websites", "Per-device browsing activity (DNS log)"],
     vouchers:  ["Vouchers", "Codes, shared data pool & device gating"],
-    speed:     ["Speed test", "Real throughput over your MTN line"],
+    speed:     ["Speed test", "Real throughput over your line"],
     alerts:    ["Alerts", "New devices, blocks and router events"],
     settings:  ["Settings", "Counter resets, DNS log, raw data"],
   };

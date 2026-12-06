@@ -223,7 +223,8 @@ DEFAULTS = {
     # Empty = feature disarmed (classic pay-on-first-launch).
     "trial_api_url": "https://odu-tracker-site.vercel.app/api/trial",
     # detected router platform after the first successful login:
-    # "zlt" = MTN ODU (full features), "zte" = FibreX class (monitor only),
+    # "zlt" = ODU (MTN or Airtel, full features when the firmware has the
+    #         MAC gate), "zte" = FibreX class (monitor only),
     # "" = fingerprint at next login (see router.open_router).
     "router_kind": "",
 }

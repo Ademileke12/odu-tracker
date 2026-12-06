@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0a0d12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="ODU Tracker monitors MTN router usage, devices, risk alerts, and speed tests locally.">
-<title>ODU Tracker · MTN data & device monitor</title>
+<meta name="description" content="ODU Tracker monitors MTN & Airtel ODU usage, devices, risk alerts, and speed tests locally.">
+<title>ODU Tracker · MTN &amp; Airtel data &amp; device monitor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23ffb632'/%3E%3Cpath d='M16 33v-9' stroke='%23221701' stroke-width='3.6' stroke-linecap='round'/%3E%3Cpath d='M16 24a7 7 0 0 1 8.5 8.6M16 24a13 13 0 0 1 15.4 15.1' stroke='%23221701' stroke-width='3.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='16' cy='33' r='3.1' fill='%23221701'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
@@ -39,14 +39,14 @@
   <div class="splash-logo"><svg><use href="#i-logo"/></svg></div>
   <div class="splash-name">ODU <em>TRACKER</em></div>
   <div class="splash-bar"><span></span></div>
-  <div class="splash-status" id="splashStatus">Searching for your MTN ODU…</div>
+  <div class="splash-status" id="splashStatus">Searching for your ODU…</div>
   <div class="credit">Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></div>
 </div>
 
 <!-- ==================================================== odu required -->
 <div id="noOduView" class="splash nodu" hidden>
   <div class="splash-logo offline"><svg><use href="#i-logo"/></svg></div>
-  <div class="splash-name">No MTN ODU detected</div>
+  <div class="splash-name">No ODU detected</div>
   <p class="nodu-text">Connect this computer to your ODU's Wi-Fi or Ethernet<br>(network 192.168.0.1) so the tracker can reach it.</p>
   <div class="splash-bar"><span></span></div>
   <div class="splash-status" id="noOduStatus">Waiting for the ODU network… rechecking every 4 s</div>
@@ -72,7 +72,7 @@
   <aside class="auth-brand">
     <div class="logo lg-hero">
       <svg><use href="#i-logo"/></svg>
-      <div><div class="t">ODU <em>TRACKER</em></div><div class="st">MTN · Data · Devices</div></div>
+      <div><div class="t">ODU <em>TRACKER</em></div><div class="st">MTN · Airtel · Data · Devices</div></div>
     </div>
     <div>
       <h2>Know your data.<br>Trust your <em>network</em>.</h2>
@@ -86,7 +86,7 @@
       </div>
     </div>
     <div class="tagline" id="brandIp">Router 192.168.0.1 · local only · nothing leaves your LAN</div>
-    <div class="credit" style="margin-top:18px">Created by <a href="mailto:srimpkoyonko@gmail.com"><b>anakincoco</b></a> · MTN ZLT X17U / W154R compatible</div>
+    <div class="credit" style="margin-top:18px">Created by <a href="mailto:srimpkoyonko@gmail.com"><b>anakincoco</b></a> · MTN ZLT X17U / W154R · Airtel ZLT compatible</div>
   </aside>
 
   <div class="auth-form">
@@ -114,7 +114,7 @@
   <aside class="auth-brand">
     <div class="logo lg-hero">
       <svg><use href="#i-logo"/></svg>
-      <div><div class="t">ODU <em>TRACKER</em></div><div class="st">MTN · Data · Devices</div></div>
+      <div><div class="t">ODU <em>TRACKER</em></div><div class="st">MTN · Airtel · Data · Devices</div></div>
     </div>
 
     <!-- slide-by-slide feature intro -->
@@ -153,7 +153,7 @@
     </div>
 
     <div class="tagline">One payment · one device · for life · local only</div>
-    <div class="credit" style="margin-top:18px">Created by <a href="mailto:srimpkoyonko@gmail.com"><b>anakincoco</b></a> · MTN ZLT X17U / W154R compatible</div>
+    <div class="credit" style="margin-top:18px">Created by <a href="mailto:srimpkoyonko@gmail.com"><b>anakincoco</b></a> · MTN ZLT X17U / W154R · Airtel ZLT compatible</div>
   </aside>
 
   <div class="auth-form">
@@ -554,7 +554,7 @@
             </div>
             <button class="btn primary" id="btnSpeed">▶ Run test</button>
           </div>
-          <div class="chart-note" style="margin-top:12px">⚠ Runs over your metered MTN connection, data consumed equals roughly the sizes above.</div>
+          <div class="chart-note" style="margin-top:12px">⚠ Runs over your metered connection, data consumed equals roughly the sizes above.</div>
         </div>
         <div class="grid g4" style="margin-bottom:16px">
           <div class="card kpi"><div class="kpi-top"><span class="kpi-label">Download</span></div><div class="kpi-val accent" id="stDownVal"></div></div>
