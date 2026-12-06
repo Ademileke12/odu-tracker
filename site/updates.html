@@ -98,9 +98,39 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
+          <h3 class="tl-ver">v1.9.0</h3>
+          <span class="tl-date">06 Dec 2026</span>
+          <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Airtel ODUs are supported</b> - the engine now negotiates
+              Airtel's firmware on sign-in: it tries the MTN handshake first
+              (that path is byte-for-byte unchanged) and switches to Airtel's
+              UUID addressing the moment the router answers that way. Month
+              usage, connected devices, signal and alerts read off an Airtel
+              box exactly as they do on the MTN ODU, through the router's own
+              web interface. Same installer, nothing to configure, no data
+              leaves your LAN.</li>
+          <li><b>Features appear only where the router has them</b> - at
+              sign-in the app asks the router which commands it actually
+              answers. Airtel's firmware exposes no MAC gate, so vouchers,
+              the SIM data cap, the gate and the captive portal stay hidden
+              and the app runs Airtel in monitor mode instead of offering
+              buttons that would do nothing. The MTN platform is never
+              probed, so its full feature set is untouched.</li>
+          <li><b>Gateway scan covers Airtel's address</b> - 192.168.254.1
+              (the Airtel ODU's default LAN) joined the usual addresses the
+              discovery scan tries when the configured one is dead.</li>
+          <li><b>Forced minimum version unchanged: 1.8.2</b> - this release
+              installs over the old one like any other; your licence is
+              kept.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
           <h3 class="tl-ver">v1.8.2</h3>
           <span class="tl-date">01 Dec 2026</span>
-          <span class="wn-tag">CURRENT</span>
         </div>
         <ul>
           <li><b>Portal-arm reconnect reads every client-list shape</b> - the
@@ -378,7 +408,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.8.2</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.9.0</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
