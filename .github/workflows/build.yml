@@ -48,6 +48,12 @@ jobs:
       - name: Install buildozer + cython
         run: pip install buildozer cython
 
+      # Google's SDK repo lists prerelease build-tools (38.0.0-rc1); buildozer
+      # rewrites that name to 38.0.0rc1, sdkmanager can't resolve it, and the
+      # build dies at the aidl check. Skip prereleases so it picks 37.0.0.
+      - name: Patch buildozer (skip prerelease build-tools)
+        run: python tools/patch_buildozer.py
+
       - name: Seed patched python-for-android (16 KB ELF alignment)
         run: tools/seed_p4a.sh
 

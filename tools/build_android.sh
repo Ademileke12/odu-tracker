@@ -43,6 +43,11 @@ echo "== checking buildozer/cython"
 "$PY" -c "import buildozer" 2>/dev/null || "$PY" -m pip install buildozer
 "$PY" -c "import Cython" 2>/dev/null || "$PY" -m pip install cython
 
+# Skip prerelease build-tools when buildozer picks the newest SDK package:
+# Google now lists e.g. `38.0.0-rc1`, buildozer rewrites it to `38.0.0rc1`,
+# sdkmanager can't resolve that name and the build dies at the aidl check.
+"$PY" "$ROOT_DIR/tools/patch_buildozer.py"
+
 if ! command -v keytool >/dev/null 2>&1; then
   echo "ERROR: keytool not found - install a JDK (17+) first." >&2
   exit 1
