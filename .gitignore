@@ -15,6 +15,7 @@ android_app/.buildozer/
 # so packaging/electron/build (icon resources) stays tracked
 /build/
 /dist/
+/out/
 odu-tracker-server.spec
 
 # firmware SPA dump (regenerate with: python3 tools/scan_spa.py --dump spa_raw/)

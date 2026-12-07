@@ -222,7 +222,7 @@ jobs:
         with:
           name: ODU Tracker ${{ github.ref_name }}
           body: |
-            **ODU Tracker ${{ github.ref_name }}** - install-and-use apps for the MTN Broadband 5G ODU (ZLT X28).
+            **ODU Tracker ${{ github.ref_name }}** - install-and-use apps for the MTN Broadband 5G ODU (ZLT X28) and Airtel ZLT ODUs.
 
             | Platform | File | Notes |
             |---|---|---|

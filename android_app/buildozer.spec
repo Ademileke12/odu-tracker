@@ -25,10 +25,16 @@ source.exclude_patterns = packaging/*,tools/*,site/*,dist/*,build/*,*.md,*.spec,
 # (str) Application versioning
 version = 1.9.0
 
-# (int) versionCode - Android refuses to install an APK whose code is LOWER
-# than what's already on the device, so this must only ever go up
-# (1.3.0 shipped without this line and got buildozer's default of 1).
-version.code = 10900
+# Android versionCode is deliberately NOT set here. buildozer 1.6.0 has no
+# reader for `version.code` (its only override token is
+# `android.numeric_version`), so p4a derives the code from `version` as
+# "10" + minsdk + code(version): 1.8.2 -> 102410802, 1.9.0 -> 102410900
+# (verified from both shipped APK manifests). It therefore rises on its own
+# as long as `version` rises, and Android refuses to install an APK whose
+# code is LOWER than what is already on the device, so never lower
+# `version`. A manual code is only ever set via `android.numeric_version`,
+# and then it must sit ABOVE the last shipped code (102410900) or every
+# existing install would reject the upgrade.
 
 # (list) Application requirements (kivy = splash screen; pyjnius = WebView)
 # charset-normalizer is a transitive dep of `requests`; from 3.5.x PyPI also
