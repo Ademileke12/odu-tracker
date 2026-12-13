@@ -429,6 +429,9 @@ def test_web_api():
         assert r.get_json()["db"] is True, r.get_json()
     r = c.get("/api/usage?hours=2")
     assert "series" in r.get_json()
+    r = c.get("/api/usage?since=install")          # empty table: no 500
+    j = r.get_json()
+    assert "series" in j and j["since"] <= time.time(), j
     r = c.get("/api/events")
     assert r.get_json()["events"]
     r = c.get("/api/sites?hours=6")
@@ -1211,9 +1214,64 @@ def test_report_card():
         t = time.localtime()
         assert r.get_json()["period"] == f"{t.tm_year:04d}-{t.tm_mon:02d}", bad
 
+    # rolling ranges: hour buckets for a day, day buckets for three weeks,
+    # week buckets across a 26-year install, and the router's monthly
+    # counter offered only where it means something (the current month)
+    r = c.get("/api/report?range=24h")
+    assert r.status_code == 200, (r.status_code, r.get_json())
+    d = r.get_json()
+    assert d["range"] == "24h" and d["period"] == "24h", d
+    assert d["label"] == "Last 24 hours" and d["short"] == "24 HOURS", d
+    assert d["bucket"] == "hour" and 24 <= d["bar_count"] <= 26, d
+    assert d["days_in_month"] is None, d
+    assert d["usage"]["router_gb"] is None, d["usage"]   # counter is monthly
+    assert d["usage"]["forecast_gb"] is None, d["usage"]
+
+    r = c.get("/api/report?range=21d")
+    d = r.get_json()
+    assert r.status_code == 200 and d["bucket"] == "day", d
+    assert 21 <= d["bar_count"] <= 23, d["bar_count"]
+    assert d["label"] == "Last 3 weeks" and d["short"] == "3 WEEKS", d
+
+    r = c.get("/api/report?range=install")
+    d = r.get_json()
+    assert r.status_code == 200 and d["range"] == "install", d
+    assert d["period"] == "install" and d["label"] == "Since install", d
+    assert d["bucket"] == "week" and d["bar_count"] > 60, d
+    assert d["install_ts"] == d1 and d["window_start"] == d1, d
+    # the window spans everything ever sampled; the March 2000 pair is
+    # the big monotonic stretch (the poller test leaves small samples
+    # near now, so the sum is at least 5.5, never less)
+    assert d["usage"]["used_gb"] >= 5.5, d["usage"]
+    assert d["usage"]["peak"]["gb"] == 5.5, d["usage"]
+    assert d["usage"]["router_gb"] is None, d["usage"]
+
+    # junk range reads as the default month
+    r = c.get("/api/report?range=banana")
+    t = time.localtime()
+    j = r.get_json()
+    assert r.status_code == 200 and j["range"] == "month", j
+    assert j["period"] == f"{t.tm_year:04d}-{t.tm_mon:02d}", j
+
+    # the current month carries BOTH numbers: the router's counter (the
+    # seeded latest sample reads 10 GB) next to what the app tracked in
+    # this window, with the plan percent off the hero, not the tracked sum
+    r = c.get("/api/report")
+    d = r.get_json()
+    u = d["usage"]
+    assert u["router_gb"] == 10.0, u
+    assert u["before_install_gb"] == round(max(0.0, u["router_gb"] - u["used_gb"]), 2), u
+    assert u["before_install_gb"] > 0, u          # the gap the card exists for
+    assert u["pct"] == 4.0, u                     # 10.0 / 250 plan, hero-based
+    assert d["bucket"] == "day", d
+    assert d["bar_count"] == d["days_in_month"] and d["bar_count"] >= 28, d
+    assert d["range"] == "month", d
+
     print("report card         ok  (auth, month buckets, plan pct, top\n"
           "                            device/domain, vouchers, speed,\n"
-          "                            alerts, empty month, junk params)")
+          "                            alerts, empty month, junk params,\n"
+          "                            24h/3wk/install ranges, router\n"
+          "                            counter next to tracked usage)")
 
 
 # ---------------------------------------------------- v1.9.0: Airtel ODU

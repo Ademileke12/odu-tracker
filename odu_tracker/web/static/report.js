@@ -93,17 +93,31 @@
     { id: "story", name: "Story 9:16", w: 1080, h: 1920 }
   ];
 
-  var state = { theme: 0, format: 0, data: null };
+  /* what the card measures: rolling windows, the whole install, or the
+     calendar month the card was born with. The backend maps each to a
+     window and picks bar granularity from its span. */
+  var RANGES = [
+    { v: "24h", t: "24 h" },
+    { v: "7d", t: "7 days" },
+    { v: "21d", t: "3 weeks" },
+    { v: "month", t: "This month" },
+    { v: "install", t: "Since install" }
+  ];
+
+  var state = { theme: 0, format: 0, range: "month", data: null };
   try {
     var st = JSON.parse(localStorage.getItem("odu.report") || "{}");
     if (st.theme >= 0 && st.theme < THEMES.length) state.theme = st.theme;
     if (st.format >= 0 && st.format < FORMATS.length) state.format = st.format;
+    if (st.range && RANGES.some(function (r) { return r.v === st.range; }))
+      state.range = st.range;
   } catch (e) { /* private mode: defaults are fine */ }
 
   function saveState() {
     try {
       localStorage.setItem("odu.report",
-        JSON.stringify({ theme: state.theme, format: state.format }));
+        JSON.stringify({ theme: state.theme, format: state.format,
+                         range: state.range }));
     } catch (e) { /* ignore */ }
   }
 
@@ -345,7 +359,9 @@
       label(ctx, "ODU TRACKER", tx, hy + 38 * S, {
         font: "700 " + Math.round(34 * S) + "px " + DISPLAY,
         color: th.text, track: 2.5 * S });
-      label(ctx, "MONTHLY REPORT", tx, hy + 70 * S, {
+      label(ctx, (d.range === "month" || !d.range) ? "MONTHLY REPORT"
+                                                  : "USAGE REPORT",
+            tx, hy + 70 * S, {
         font: "600 " + Math.round(19 * S) + "px " + MONO,
         color: th.muted, track: 4.5 * S });
 
@@ -366,14 +382,20 @@
         color: th.acc[0], align: "center", track: 1.5 * S });
     })(ys[0]);
 
-    /* ---- hero: the month's data as one number, against the plan */
+    /* ---- hero: the period's data as one number, against the plan */
     (function hero(hy) {
       panel(M, hy, inner, heroH);
       var pad = 40 * S;
       var x = M + pad, w = inner - 2 * pad;
       var u = d.usage || {};
+      /* the router's own counter when it applies (current month), else
+         what the app tracked - the sub line spells out the difference */
+      var heroGb = u.router_gb != null ? u.router_gb : u.used_gb;
+      var rolling = d.range && d.range !== "month";
 
-      label(ctx, "DATA USED THIS MONTH", x, hy + 56 * S, {
+      label(ctx, rolling ? "DATA USED · " + String(d.label || "").toUpperCase()
+                         : "DATA USED THIS MONTH",
+            x, hy + 56 * S, {
         font: "800 " + Math.round(21 * S) + "px " + UI,
         color: th.muted, track: 3.2 * S });
 
@@ -383,7 +405,7 @@
           color: th.acc[0], align: "right" });
       }
 
-      var big = num(u.used_gb, 1);
+      var big = num(heroGb, 1);
       var bigSize = Math.round((story ? 132 : 112) * S);
       ctx.font = "700 " + bigSize + "px " + DISPLAY;
       var bw = ctx.measureText(big).width;
@@ -416,12 +438,16 @@
         }
       }
 
-      /* sub line: plan + projection, or the honest "not enough yet" */
+      /* sub line: plan + the tracked number when the router's counter is
+         the hero, + projection, or the honest "not enough yet" */
       var bits = [];
       if (u.plan_gb) bits.push(num(u.plan_gb, 0) + " GB plan");
+      if (u.router_gb != null && u.router_gb > (u.used_gb || 0))
+        bits.push(num(u.used_gb, 1) + " GB tracked since install");
       if (u.forecast_gb && u.forecast_gb > (u.used_gb || 0))
         bits.push("on pace for " + num(u.forecast_gb, 0) + " GB");
       if (u.peak) bits.push("peak " + num(u.peak.gb, 1) + " GB on " + dayLabel(u.peak.ts));
+      if (bits.length > 3) bits.length = 3;      // one line, never wraps
       if (!bits.length) bits.push((d.days_tracked || 0) + " days of samples so far");
       label(ctx, bits.join("   ·   "), x, hy + heroH - 26 * S, {
         font: "500 " + Math.round(23 * S) + "px " + UI, color: th.faint });
@@ -434,8 +460,11 @@
       var x = M + pad, w = inner - 2 * pad;
       var u = d.usage || {};
       var series = u.series || [];
+      var bucket = d.bucket || "day";   // declared first: the title reads it
 
-      label(ctx, "DAILY USAGE", x, cy + 54 * S, {
+      label(ctx, bucket === "hour" ? "HOURLY USAGE"
+            : bucket === "week" ? "WEEKLY USAGE" : "DAILY USAGE",
+            x, cy + 54 * S, {
         font: "800 " + Math.round(21 * S) + "px " + UI,
         color: th.muted, track: 3.2 * S });
       if (u.peak) {
@@ -451,17 +480,22 @@
       var areaH = bottom - top;
       if (areaH < 30 * S) return;
 
-      var days = d.days_in_month || 31;
-      var byDay = {};
-      series.forEach(function (s) {
-        byDay[new Date(s.ts * 1000).getDate()] = s.delta;
-      });
+      var bars = d.bar_count || d.days_in_month || 31;
+      var stepS = bucket === "hour" ? 3600 : bucket === "week" ? 7 * 86400 : 86400;
+      var win0 = d.window_start || 0;
+      var idxOf = win0
+        ? function (ts) { return Math.round((ts - win0) / stepS); }
+        : function (ts) { return new Date(ts * 1000).getDate() - 1; };
       var vals = [];
-      for (var day = 1; day <= days; day++) vals.push(byDay[day] || 0);
+      for (var i = 0; i < bars; i++) vals.push(0);
+      series.forEach(function (s) {
+        var i = idxOf(s.ts);
+        if (i >= 0 && i < bars) vals[i] += s.delta;
+      });
       var max = Math.max.apply(null, vals.concat([0.0001]));
-      var slot = w / days;
+      var slot = w / bars;
       var bw = Math.max(5 * S, Math.min(40 * S, slot * 0.62));
-      var peakDay = u.peak ? new Date(u.peak.ts * 1000).getDate() : 0;
+      var peakIdx = u.peak ? idxOf(u.peak.ts) : -1;
 
       vals.forEach(function (v, idx) {
         var bx = x + slot * idx + (slot - bw) / 2;
@@ -476,7 +510,7 @@
         }
         var by = bottom - h;
         var g = ctx.createLinearGradient(0, by, 0, bottom);
-        var hot = (idx + 1) === peakDay;
+        var hot = idx === peakIdx;
         g.addColorStop(0, hot ? th.acc[0] : th.bar[0]);
         g.addColorStop(1, hot ? th.acc[1] : th.bar[1]);
         ctx.save();
@@ -494,11 +528,23 @@
       ctx.lineTo(x + w, bottom + 1 * S);
       ctx.stroke();
 
-      var ticks = [1, Math.round(days / 2), days];
+      var ticks = [1, Math.round(bars / 2), bars];
       ticks.forEach(function (t, i) {
-        if (t < 1 || t > days) return;
+        if (t < 1 || t > bars) return;
         var tx = x + slot * (t - 0.5);
-        label(ctx, String(t), tx, cy + chartH - pad, {
+        var txt;
+        if (d.range === "month" || !d.range) {
+          txt = String(t);                       // day of the month
+        } else {
+          var tts = win0 + (t - 1) * stepS;
+          if (bucket === "hour") {
+            var hh = new Date(tts * 1000).getHours();
+            txt = (hh < 10 ? "0" : "") + hh + ":00";
+          } else {
+            txt = dayLabel(tts);
+          }
+        }
+        label(ctx, txt, tx, cy + chartH - pad, {
           font: "600 " + Math.round(18 * S) + "px " + MONO,
           color: th.faint,
           align: i === 0 ? "left" : (i === 2 ? "right" : "center") });
@@ -519,7 +565,12 @@
       var dev = d.devices || {}, spd = d.speed, vou = d.vouchers || {};
       var tiles = [
         { k: "DEVICES SEEN", v: num(dev.seen, 0),
-          s: dev.new ? dev.new + " new this month" : "no new devices" },
+          s: dev.new ? dev.new + (d.range === "month" || !d.range
+                                  ? " new this month"
+                                  : d.range === "install"
+                                    ? " new since install"
+                                    : " new in this period")
+                     : "no new devices" },
         { k: "AVG DOWNLOAD", v: spd ? num(spd.down, 1) : "n/a",
           s: spd ? "Mbps · " + spd.ping + " ms ping · " + spd.tests + " tests"
                  : "no speed tests yet" },
@@ -659,7 +710,7 @@
     ".rc-sw[aria-pressed=true]{border-color:var(--accent,#ffb632);",
     "  transform:scale(1.08)}",
     ".rc-sw:focus-visible{outline:2px solid var(--accent,#ffb632);outline-offset:2px}",
-    ".rc-seg{display:flex;gap:6px;background:var(--panel2,#151d29);padding:4px;border-radius:11px;",
+    ".rc-seg{display:flex;flex-wrap:wrap;gap:6px;background:var(--panel2,#151d29);padding:4px;border-radius:11px;",
     "  border:1px solid var(--line,#202b3b)}",
     ".rc-seg button{background:none;border:none;color:var(--muted,#9ca9bd);font:inherit;",
     "  font-size:.74rem;font-weight:700;padding:7px 11px;border-radius:8px;cursor:pointer}",
@@ -712,13 +763,15 @@
     back.hidden = true;
     back.innerHTML =
       '<div class="rc-box' + (mob ? " rc-mob" : "") + '" role="dialog" aria-modal="true" ' +
-      'aria-label="Monthly report card">' +
-        '<div class="rc-hd"><h3>Monthly report card</h3>' +
+      'aria-label="Report card">' +
+        '<div class="rc-hd"><h3>Report card</h3>' +
           '<button class="rc-x" type="button" aria-label="Close">✕</button></div>' +
         '<div class="rc-row"><span class="rc-cap">Theme</span>' +
           '<span class="rc-themes"></span></div>' +
         '<div class="rc-row"><span class="rc-cap">Size</span>' +
           '<span class="rc-seg rc-formats"></span></div>' +
+        '<div class="rc-row"><span class="rc-cap">Range</span>' +
+          '<span class="rc-seg rc-ranges"></span></div>' +
         '<div class="rc-prev"><canvas width="1080" height="1350"></canvas>' +
           '<div class="rc-load">crunching the numbers…</div></div>' +
         '<div class="rc-acts">' +
@@ -750,6 +803,20 @@
       seg.appendChild(b);
     });
 
+    var rseg = back.querySelector(".rc-ranges");
+    RANGES.forEach(function (rg) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = rg.t;
+      b.onclick = function () {
+        if (state.range === rg.v) return;
+        state.range = rg.v;
+        saveState();
+        reload();               // a new range is new numbers, not a redraw
+      };
+      rseg.appendChild(b);
+    });
+
     back.querySelector(".rc-x").onclick = close;
     back.addEventListener("click", function (e) { if (e.target === back) close(); });
     document.addEventListener("keydown", function (e) {
@@ -769,7 +836,8 @@
       hint: back.querySelector(".rc-hint"),
       go: back.querySelector(".rc-go"),
       themeBtns: Array.prototype.slice.call(back.querySelectorAll(".rc-sw")),
-      fmtBtns: Array.prototype.slice.call(back.querySelectorAll(".rc-formats button"))
+      fmtBtns: Array.prototype.slice.call(back.querySelectorAll(".rc-formats button")),
+      rangeBtns: Array.prototype.slice.call(back.querySelectorAll(".rc-ranges button"))
     };
     return ui;
   }
@@ -781,17 +849,36 @@
     ui.fmtBtns.forEach(function (b, i) {
       b.setAttribute("aria-pressed", i === state.format ? "true" : "false");
     });
+    ui.rangeBtns.forEach(function (b, i) {
+      b.setAttribute("aria-pressed",
+        RANGES[i].v === state.range ? "true" : "false");
+    });
     var fmt = FORMATS[state.format];
     ui.back.querySelector(".rc-prev").style.setProperty("--ar", fmt.w / fmt.h);
   }
 
   function loadData() {
-    return fetch("/api/report").then(function (r) {
+    var q = state.range === "month" ? ""
+          : "?range=" + encodeURIComponent(state.range);
+    return fetch("/api/report" + q).then(function (r) {
       if (!r.ok) throw new Error("http " + r.status);
       return r.json();
     }).then(function (d) {
       state.data = d;
       return d;
+    });
+  }
+
+  /* range changed: drop the old numbers, fetch the new window, redraw */
+  function reload() {
+    if (!ui) return;
+    state.data = null;
+    ui.load.hidden = false;
+    ui.load.textContent = "crunching the numbers…";
+    loadData().then(render).catch(function () {
+      if (!ui) return;
+      ui.load.hidden = false;
+      ui.load.textContent = "could not load the numbers - try again";
     });
   }
 
@@ -807,7 +894,7 @@
       drawCard(ui.canvas, d, THEMES[state.theme], fmt);
       ui.go.disabled = false;
       ui.hint.textContent = d.has_data === false
-        ? "Not enough data yet - the card fills in as the poller samples your month."
+        ? "Not enough data yet - the card fills in as the poller samples your traffic."
         : "PNG is " + fmt.w + "×" + fmt.h + ". " +
           (touchLike() ? "Press and hold the image to save it, or use Share."
                        : "Ready to post - it carries the app name and site link.");
@@ -860,10 +947,12 @@
         return;
       }
       var u = d.usage || {};
+      var heroGb = u.router_gb != null ? u.router_gb : u.used_gb;
       navigator.share({
         files: [file],
-        title: "My ODU Tracker month",
-        text: (d.label || "") + ": " + num(u.used_gb, 1) + " GB used on " + SITE
+        title: d.range === "month" || !d.range ? "My ODU Tracker month"
+                                               : "My ODU Tracker report",
+        text: (d.label || "") + ": " + num(heroGb, 1) + " GB used on " + SITE
       }).catch(function () { /* user cancelled: nothing to do */ });
     });
   }

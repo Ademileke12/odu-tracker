@@ -1044,9 +1044,12 @@ async function pollStatus() {
 /* ---------------------------------------------------------------- usage & rates */
 async function pollUsage() {
   try {
-    const monthMode = S.usageHours === "month";
-    const d = await api(monthMode ? "/api/usage?month=1"
-                                  : `/api/usage?hours=${S.usageHours}`);
+    // three modes: a rolling hour window, everything since install, or the
+    // calendar month (which carries the router's own counter)
+    const mode = String(S.usageHours);
+    const d = await api(mode === "month" ? "/api/usage?month=1"
+                      : mode === "install" ? "/api/usage?since=install"
+                      : `/api/usage?hours=${mode}`);
     const rows = d.series || [];
     const total = rows.reduce((a, r) => a + (r.delta || 0), 0);
     const cfgType = {bar: "bar", line: "line", area: "area", donut: "donut"}[S.usageType];
@@ -1058,19 +1061,22 @@ async function pollUsage() {
           {label: "Download (month)", value: dl},
           {label: "Upload (month)", value: ul},
         ].filter(p => p.value > 0),
-        fmt: v => fmtGB(v), center: monthMode ? "month total" : "month"});
-    } else if (monthMode) {
+        fmt: v => fmtGB(v), center: mode === "month" ? "month total" : "month"});
+    } else if (mode === "month" || mode === "install") {
       const labeled = rows.map(r => ({ts: r.ts, v: r.delta,
         label: new Date(r.ts * 1000).toLocaleDateString([], {day: "numeric", month: "short"})}));
-      $("#usageNote").textContent =
-        `${fmtG(total)} this month${d.first ? ` · recording since ${fmtDT(d.first)}` : ""}` +
-        (rows.length ? "" : ", no samples recorded yet");
+      const since = d.first ? ` · recording since ${fmtDT(d.first)}` : "";
+      $("#usageNote").textContent = mode === "month"
+        ? `${fmtG(total)} this month${since}` + (rows.length ? "" : ", no samples recorded yet")
+        : `${fmtG(total)} since install${since || ", no samples recorded yet"}`;
       chart($("#usageChart"), {type: cfgType, series: labeled, unit: "GB",
         height: 210, color: "#3fd68e", fmt: v => v.toFixed(v >= 10 ? 1 : 2) + " GB"});
     } else {
+      const h = +mode;
+      const span = h >= 168 ? `${Math.round(h / 24)} days` : `${h} h`;
       $("#usageNote").textContent =
-        `${fmtG(total)} used in the last ${S.usageHours} h · sampled every 15 s`;
-      chart($("#usageChart"), {type: cfgType, series: bucketize(rows, S.usageHours),
+        `${fmtG(total)} used in the last ${span} · sampled every 15 s`;
+      chart($("#usageChart"), {type: cfgType, series: bucketize(rows, h),
         unit: "GB", height: 210, fmt: v => v.toFixed(v >= 10 ? 1 : 2) + " GB"});
     }
   } catch { /* transient */ }
@@ -1078,7 +1084,8 @@ async function pollUsage() {
 /* aggregate usage deltas into labelled buckets based on window size */
 function bucketize(rows, hours) {
   if (!rows.length) return [];
-  const per = hours <= 6 ? 900 : hours <= 24 ? 3600 : hours <= 72 ? 10800 : 21600;
+  const per = hours <= 6 ? 900 : hours <= 24 ? 3600 : hours <= 72 ? 10800
+            : hours <= 168 ? 21600 : 86400;
   const map = new Map();
   for (const r of rows) {
     const k = Math.floor(r.ts / per) * per;
@@ -1702,7 +1709,9 @@ $$('[data-charts="usage"] button').forEach(b => b.classList.toggle("active", b.d
 $$('[data-charts="rates"] button').forEach(b => b.classList.toggle("active", b.dataset.ctype === S.ratesType));
 $("#usageRange").onchange = e => {
   S.usageHours = e.target.value;
-  if (S.usageHours === "month") autoType("usage", "line");   // month reads best as a line
+  // long windows (whole month, whole install) read best as a line
+  if (S.usageHours === "month" || S.usageHours === "install")
+    autoType("usage", "line");
   pollUsage();
 };
 $("#ratesRange").onchange = e => { S.ratesMinutes = +e.target.value; pollRates(); };

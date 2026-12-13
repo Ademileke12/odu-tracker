@@ -543,9 +543,18 @@ def create_app(cfg: Config, poller: Poller):
     def usage():
         if request.args.get("month"):
             return jsonify(usage_month_to_date())
-        hours = int(request.args.get("hours", 24))
+        if request.args.get("since") == "install":
+            # everything the poller has ever sampled: the window opens at
+            # the first sample, i.e. roughly when the app was installed
+            row = store.q("SELECT MIN(ts) t FROM usage_samples", fetch="one")
+            first = row["t"] if row else None
+            start = min(first, store.now()) if first is not None else store.now()
+            hours = max(1, int(round((store.now() - start) / 3600)))
+        else:
+            hours = int(request.args.get("hours", 24))
+            start = store.now() - hours * 3600
         rows = store.q("SELECT ts, used, unit FROM usage_samples WHERE ts>=? ORDER BY ts",
-                       (store.now() - hours * 3600,))
+                       (start,))
         # deltas
         series = []
         prev = None
@@ -554,31 +563,53 @@ def create_app(cfg: Config, poller: Poller):
                 series.append({"ts": r["ts"], "delta": round(r["used"] - prev["used"], 3),
                                "cum": r["used"], "unit": r["unit"]})
             prev = r
-        return jsonify({"hours": hours, "series": series})
+        return jsonify({"hours": hours, "since": start, "series": series})
 
-    def usage_buckets(start, end):
-        """Daily GB buckets in [start, end), resilient to counter resets.
+    def bucket_rule(start, end):
+        """(granularity, seconds per bucket) for a window: hours under two
+        days, weeks past six weeks, days in between. A 24 h report wants
+        24 bars; a multi-year "since install" card still wants bars you
+        can read."""
+        span = max(0.0, end - start)
+        if span <= 2 * 86400:
+            return "hour", 3600
+        if span > 45 * 86400:
+            return "week", 7 * 86400
+        return "day", 86400
+
+    def bucket_start(ts, gran):
+        """Local start instant of the bucket that holds ts."""
+        import datetime as dt
+        d = dt.datetime.fromtimestamp(ts)
+        if gran == "hour":
+            return d.replace(minute=0, second=0, microsecond=0)
+        if gran == "week":
+            d -= dt.timedelta(days=d.weekday())
+        return d.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def usage_buckets(start, end, auto=False):
+        """GB buckets in [start, end), resilient to counter resets.
 
         One bucketing rule shared by the month chart and the report card,
         so the dashboard and the shareable image can never disagree about
-        how much data a month used.
+        how much data a period used. Day buckets by default (the month
+        chart labels days of the month); auto=True picks the granularity
+        from the window so the report's rolling ranges bucket sensibly.
         """
-        import datetime as dt
+        gran, step = bucket_rule(start, end) if auto else ("day", 86400)
         rows = store.q("SELECT ts, used, unit FROM usage_samples "
                        "WHERE ts>=? AND ts<? ORDER BY ts", (start, end))
-        byday = {}
+        by = {}
         prev = None
         for r in rows:
             if prev is not None and r["unit"] == prev["unit"] and r["used"] >= prev["used"]:
-                day = dt.datetime.fromtimestamp(prev["ts"]).strftime("%Y-%m-%d")
-                byday[day] = byday.get(day, 0.0) + (r["used"] - prev["used"])
+                k = bucket_start(prev["ts"], gran).timestamp()
+                by[k] = by.get(k, 0.0) + (r["used"] - prev["used"])
             prev = r
-        series = []
-        for day in sorted(byday):
-            y, m, d = (int(x) for x in day.split("-"))
-            series.append({"ts": time.mktime((y, m, d, 0, 0, 0, 0, 0, -1)),
-                           "delta": round(byday[day], 2), "unit": "GB"})
-        return {"series": series, "first": rows[0]["ts"] if rows else None}
+        series = [{"ts": k, "delta": round(v, 2), "unit": "GB"}
+                  for k, v in sorted(by.items())]
+        return {"series": series, "first": rows[0]["ts"] if rows else None,
+                "bucket": gran, "step": step}
 
     def usage_month_to_date():
         """Daily buckets for this calendar month, resilient to counter resets."""
@@ -592,13 +623,16 @@ def create_app(cfg: Config, poller: Poller):
     @app.get("/api/report")
     @require_auth
     def report():
-        """Numbers behind the shareable monthly report card (v1.7.0).
+        """Numbers behind the shareable report card.
 
-        Pure reads of tables the poller already fills, so the card costs no
-        extra router traffic and collects nothing new. The image itself is
-        drawn in the browser (static/report.js); this only answers "what
-        were the numbers", which keeps rendering, fonts and theme choice on
-        the client where they are free.
+        ?range= picks the window: a calendar month (the default, with
+        ?month=YYYY-MM for a specific one) or a rolling 24 h / 7 d /
+        3 weeks / since-install. Pure reads of tables the poller already
+        fills, so the card costs no extra router traffic and collects
+        nothing new. The image itself is drawn in the browser
+        (static/report.js); this only answers "what were the numbers",
+        which keeps rendering, fonts and theme choice on the client where
+        they are free.
         """
         import calendar as _cal
 
@@ -616,22 +650,54 @@ def create_app(cfg: Config, poller: Poller):
             except ValueError:
                 pass
 
-        now = time.time()
-        start = time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1))
-        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
-        next_start = time.mktime((ny, nm, 1, 0, 0, 0, 0, 0, -1))
-        end = min(next_start, now + 1)             # a finished month stops at its end
-        days_in_month = _cal.monthrange(y, m)[1]
-        if start > now:
-            elapsed = 0                            # a future month is just empty
-        elif next_start <= now:
-            elapsed = days_in_month
-        else:
-            elapsed = t.tm_mday
+        rng = str(request.args.get("range") or "month").strip().lower()
+        if rng not in ("month", "24h", "7d", "21d", "install"):
+            rng = "month"                         # junk reads as the default
 
-        buck = usage_buckets(start, end)
+        now = time.time()
+        row0 = store.q("SELECT MIN(ts) t FROM usage_samples", fetch="one")
+        install_ts = row0["t"] if row0 else None
+        if rng == "month":
+            start = time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1))
+            ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+            next_start = time.mktime((ny, nm, 1, 0, 0, 0, 0, 0, -1))
+            end = min(next_start, now + 1)         # a finished month stops at its end
+            days_in_month = _cal.monthrange(y, m)[1]
+            if start > now:
+                elapsed = 0                        # a future month is just empty
+            elif next_start <= now:
+                elapsed = days_in_month
+            else:
+                elapsed = t.tm_mday
+            period = f"{y:04d}-{m:02d}"
+            label = f"{months[m - 1]} {y}"
+            short = f"{months[m - 1][:3].upper()} {y}"
+        else:
+            if rng == "install":
+                start = install_ts if install_ts is not None else now
+            else:
+                start = now - {"24h": 24, "7d": 168, "21d": 504}[rng] * 3600
+            start = min(start, now)                # keep the window sane
+            end = now + 1
+            days_in_month = None
+            elapsed = max(1.0, round((end - start) / 86400, 1))
+            period = rng
+            label, short = {
+                "24h": ("Last 24 hours", "24 HOURS"),
+                "7d": ("Last 7 days", "7 DAYS"),
+                "21d": ("Last 3 weeks", "3 WEEKS"),
+                "install": ("Since install", "SINCE INSTALL"),
+            }[rng]
+
+        buck = usage_buckets(start, end, auto=(rng != "month"))
         series = buck["series"]
         used = round(sum(s["delta"] for s in series), 2)
+        if rng == "month":
+            bar_count = days_in_month
+        else:
+            ks = bucket_start(start, buck["bucket"]).timestamp()
+            ke = bucket_start(end, buck["bucket"]).timestamp()
+            bar_count = max(1, int(round((ke - ks) / buck["step"])) + 1)
 
         last = store.q("SELECT total, unit FROM usage_samples "
                        "ORDER BY ts DESC LIMIT 1", fetch="one")
@@ -677,21 +743,47 @@ def create_app(cfg: Config, poller: Poller):
         alerts_n = count("SELECT COUNT(*) n FROM alerts "
                          "WHERE ts>=? AND ts<?", (start, end))
 
-        pct = round(used / plan * 100.0, 1) if plan else None
-        # straight-line projection from what the month has used so far; the
+        # the router's own month counter next to what the app tracked: a
+        # fresh install sees a gap (the counter counts from before the app
+        # existed), so the card carries both numbers instead of silently
+        # picking one. The counter is monthly, so only the current month
+        # can borrow it; a past month or a rolling window reports None.
+        usage_now = store.current_usage()
+        router_gb = None
+        if (rng == "month" and (y, m) == (t.tm_year, t.tm_mon)
+                and usage_now and usage_now.get("unit") == "GB"
+                and usage_now.get("used") not in (None, "")):
+            try:
+                router_gb = round(float(usage_now["used"]), 2)
+            except (TypeError, ValueError):
+                router_gb = None
+        before_gb = (round(max(0.0, router_gb - used), 2)
+                     if router_gb is not None else None)
+
+        hero_gb = router_gb if router_gb is not None else used
+        pct = round(hero_gb / plan * 100.0, 1) if plan else None
+        # straight-line projection from what the period has used so far; the
         # card shows it only as "on pace for", never as a promise
-        forecast = round(used / elapsed * days_in_month, 1) if (used and elapsed) else None
-        label = f"{months[m - 1]} {y}"
+        forecast = (round(hero_gb / elapsed * days_in_month, 1)
+                    if (rng == "month" and hero_gb and elapsed) else None)
         return jsonify({
-            "period": f"{y:04d}-{m:02d}",
+            "period": period,
+            "range": rng,
             "label": label,
-            "short": f"{months[m - 1][:3].upper()} {y}",
+            "short": short,
             "generated_at": int(now),
             "days_in_month": days_in_month,
             "elapsed_days": elapsed,
             "days_tracked": len(series),
             "first_tracked": buck["first"],
-            "usage": {"used_gb": used, "plan_gb": plan, "pct": pct,
+            "install_ts": install_ts,
+            "bucket": buck["bucket"],
+            "bar_count": bar_count,
+            "window_start": int(start),
+            "window_end": int(end),
+            "usage": {"used_gb": used, "router_gb": router_gb,
+                      "before_install_gb": before_gb,
+                      "plan_gb": plan, "pct": pct,
                       "forecast_gb": forecast,
                       "peak": ({"ts": peak["ts"], "gb": peak["delta"]}
                                if peak else None),
