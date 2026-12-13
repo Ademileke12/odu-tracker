@@ -1167,6 +1167,8 @@ body.dark .price-band { --bg: #1c1c1e; }
 .footer-links { font-size: 13.5px; }
 .footer-links a { text-decoration: none; }
 .footer-links a:hover { text-decoration: underline; }
+.footer-badge { margin-top: 6px; }
+.footer-badge img { display: block; }
 .fineprint {
   max-width: 640px;
   font-size: 12.5px;
