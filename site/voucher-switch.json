@@ -2,8 +2,8 @@
   "disabled": false,
   "banned": [],
   "message": "",
-  "min_version": "1.8.2",
-  "update_message": "Update to v1.8.2: fixes the portal-arm reconnect that could silently do nothing on some routers, and now tells you exactly what happened when you arm - which devices were reconnected, or why none were. It takes about a minute.",
+  "min_version": "1.9.0",
+  "update_message": "Update to v1.9.0: adds Airtel ODU support - the app detects your ODU on its own - and keeps MTN and FibreX exactly as they were. About a minute to install.",
   "update_url": "https://odu-tracker-site.vercel.app/#download",
-  "updated": "2026-12-01"
+  "updated": "2026-12-13"
 }
