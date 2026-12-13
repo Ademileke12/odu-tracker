@@ -588,9 +588,10 @@ def open_router(ip="192.168.0.1", username="admin", password="", timeout=10,
 # into a FibreX (ZTE) gateway instead - which answers at 192.168.1.1. The
 # configured address must stay tried FIRST so a working setup never moves.
 GATEWAY_CANDIDATES = (
-    "192.168.1.1",      # ZTE / FibreX default
+    "192.168.1.1",      # ZTE / FibreX default; a single-box Airtel ODU
+                        # reports this address on its own status page too
     "192.168.0.1",      # the ODU
-    "192.168.254.1",    # Airtel ODU (and its indoor unit)
+    "192.168.254.1",    # Airtel ODU with a separate indoor unit
     "192.168.8.1",      # Huawei-class CPE
     "192.168.100.1",    # ZTE GPON
     "192.168.2.1",

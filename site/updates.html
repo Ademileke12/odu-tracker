@@ -118,9 +118,11 @@
               and the app runs Airtel in monitor mode instead of offering
               buttons that would do nothing. The MTN platform is never
               probed, so its full feature set is untouched.</li>
-          <li><b>Gateway scan covers Airtel's address</b> - 192.168.254.1
-              (the Airtel ODU's default LAN) joined the usual addresses the
-              discovery scan tries when the configured one is dead.</li>
+          <li><b>Gateway scan covers Airtel's addresses</b> - the discovery
+              scan already tried 192.168.1.1 (FibreX default, and what a
+              single-box Airtel ODU reports on its status page) and now also
+              tries 192.168.254.1, the other Airtel ODU default, so either
+              box is picked up when the configured address is dead.</li>
           <li><b>Forced minimum version unchanged: 1.8.2</b> - this release
               installs over the old one like any other; your licence is
               kept.</li>
