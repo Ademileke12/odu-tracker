@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · Updates</title>
-<meta name="description" content="Every ODU Tracker release in one place: v1.9.0 adds Airtel ODU support, v1.8.2 hardened portal-arm reconnect, v1.8.1 automatic FibreX (ZTE) gateway detection, release log and how in-app updates reach your install.">
+<meta name="description" content="Every ODU Tracker release in one place: v2.0.0 brings a major UI revamp, deduplicated devices with remove/restore, and full voucher clearing; v1.9.0 added Airtel ODU support.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="ODU Tracker">
 <meta property="og:title" content="ODU Tracker · Updates">
@@ -37,7 +37,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v1.9.0</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.0.0</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -51,7 +51,9 @@
     <h2 class="reveal">Every update, <span class="hl">in one place</span></h2>
     <p class="section-sub reveal">
       What changed, what's shipping, and how it reaches your install. This page
-      is the single source of truth: <b>v1.9.0 adds Airtel ODU support</b>,
+      is the single source of truth: <b>v2.0.0 brings a full UI revamp,
+      deduplicated devices with remove/restore, and full voucher clearing</b>,
+      <b>v1.9.0 added Airtel ODU support</b>,
       <b>v1.8.2 hardens the portal arm so it reconnects devices that were
       already online</b>, <b>v1.7.0 added the shareable monthly report card</b>,
       <b>v1.6.1 fixes payment confirmation on Android</b>, <b>v1.6.0 added MTN
@@ -61,7 +63,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v1.9.0</span>
+      <span class="up-chip ok"><i></i>Current build · v2.0.0</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -69,16 +71,14 @@
     </div>
 
     <div class="upd-pause reveal">
-      <b>↓ v1.9.0 is ready to install</b>
-      <span>All five installers are built, CI-green and live. This release adds
-        <b>Airtel ODU support</b>: the engine negotiates the login with
-        Airtel's firmware on its own, so month usage, connected devices,
-        signal and alerts read off an Airtel box exactly as they do on the MTN
-        ODU. At sign-in the app asks the router which commands it actually
-        answers and hides the rest, so on Airtel the voucher, data-cap,
-        MAC-gate and captive-portal controls stay hidden instead of offering
-        buttons that would do nothing. Install over the old version; your
-        licence is kept.</span>
+      <b>↓ v2.0.0 is ready to install</b>
+      <span>All installers are cut from the v2.0.0 tag. This release ships a
+        <b>full UI revamp</b> (Obsidian Signal dark mode &amp; Lumina Studio
+        light mode with unified button spacing), <b>deduplicated device
+        listing</b> with per-device Remove &amp; Restore, removal of the
+        legacy router block option (keeping Trust &amp; Soft Cut), and
+        <b>one-by-one or bulk clearing</b> for voucher codes and claimed
+        devices. Install over the old version; your licence is kept.</span>
       <div class="upd-cta">
         <a class="btn btn-black" href="index.html#download">GO TO DOWNLOADS →</a>
         <a class="btn btn-black" href="index.html#airtel">AIRTEL DOWNLOADS →</a>
@@ -98,9 +98,33 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
+          <h3 class="tl-ver">v2.0.0</h3>
+          <span class="tl-date">18 Dec 2026</span>
+          <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Top-grade UI revamp</b> — rebuilt desktop and mobile interfaces
+              with the <b>Obsidian Signal</b> dark theme and <b>Lumina Studio</b>
+              light theme, featuring unified button heights, consistent padding
+              and margins, crisp elevation, and clean action toolbars.</li>
+          <li><b>Deduplicated devices &amp; Remove/Restore</b> — collapses
+              repeated device rows caused by MAC randomization or stale IPs,
+              and lets you remove any showing device from the list (with a
+              one-click Restore option).</li>
+          <li><b>Removed legacy Block Device option</b> — streamlined device
+              controls to <b>Trust</b>, <b>Soft Cut</b> (captive portal DNS
+              redirect), and <b>Remove</b> across desktop and mobile.</li>
+          <li><b>Voucher deletion &amp; bulk clear</b> — delete individual
+              voucher codes or claimed devices one by one, clear all claimed
+              voucher devices, or clear all codes and devices at once with
+              two-step confirmation.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
           <h3 class="tl-ver">v1.9.0</h3>
           <span class="tl-date">06 Dec 2026</span>
-          <span class="wn-tag">CURRENT</span>
         </div>
         <ul>
           <li><b>Airtel ODUs are supported</b> - the engine now negotiates
@@ -412,7 +436,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v1.9.0</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.0.0</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">

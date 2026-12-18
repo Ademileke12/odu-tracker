@@ -202,6 +202,36 @@ def set_softcut(mac, softcut: bool):
          (1 if softcut else 0, now() if softcut else None, mac))
 
 
+def hidden_macs() -> set:
+    """Return set of MACs manually hidden/removed by the user."""
+    raw = setting_get("hidden_devices") or []
+    return {str(m).upper() for m in raw if m}
+
+
+def hide_device(mac: str, extra_macs=None):
+    """Remove a device (and any collapsed duplicate MACs) from display and DB."""
+    macs = [str(mac).upper()]
+    if extra_macs:
+        for m in extra_macs:
+            if m:
+                macs.append(str(m).upper())
+    macs = list(dict.fromkeys(macs))
+    hidden = hidden_macs()
+    for m in macs:
+        hidden.add(m)
+        exec("DELETE FROM devices WHERE UPPER(mac)=?", (m,))
+        exec("DELETE FROM snapshots WHERE UPPER(mac)=?", (m,))
+    setting_set("hidden_devices", sorted(hidden))
+    return macs
+
+
+def clear_hidden_devices() -> int:
+    """Restore all manually removed devices so they can show again."""
+    prev = hidden_macs()
+    setting_set("hidden_devices", [])
+    return len(prev)
+
+
 def softcut_macs():
     """Return set of MACs manually marked for soft cut (DNS hijack)."""
     rows = q("SELECT mac FROM devices WHERE softcut=1")

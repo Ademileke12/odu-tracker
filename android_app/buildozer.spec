@@ -23,7 +23,7 @@ source.exclude_dirs = .buildozer,build,dist,node_modules,.venv,venv,__pycache__
 source.exclude_patterns = packaging/*,tools/*,site/*,dist/*,build/*,*.md,*.spec,*.bat,*.sh,*.desktop,*.iss,ODU-Tracker.spec,win.txt,requirements.txt,.git*
 
 # (str) Application versioning
-version = 1.9.0
+version = 2.0.0
 
 # Android versionCode is deliberately NOT set here. buildozer 1.6.0 has no
 # reader for `version.code` (its only override token is

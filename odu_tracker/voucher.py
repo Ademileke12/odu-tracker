@@ -142,6 +142,64 @@ def revoke(code: str) -> bool:
     return bool(rowcount)
 
 
+def delete_voucher(code: str, router=None) -> bool:
+    """Permanently delete a single voucher code and any claim bound to it."""
+    code = (code or "").strip()
+    if not code:
+        return False
+    claim_row = store.q("SELECT mac FROM voucher_claims WHERE code=?", (code,), fetch="one")
+    store.exec("DELETE FROM voucher_claims WHERE code=?", (code,))
+    _last, rowcount = store.exec("DELETE FROM vouchers WHERE code=?", (code,))
+    if claim_row and claim_row.get("mac"):
+        mac = claim_row["mac"]
+        still = store.q("SELECT 1 FROM voucher_claims WHERE mac=? LIMIT 1", (mac,), fetch="one")
+        if not still:
+            store.exec("DELETE FROM voucher_usage WHERE mac=?", (mac,))
+    invalidate_deny_cache()
+    invalidate_usage_cache()
+    if router is not None:
+        pool_refresh_async(router, reason="delete_voucher")
+    return bool(rowcount)
+
+
+def delete_device(mac: str, router=None) -> dict:
+    """Remove a single claimed device's voucher claims and usage record."""
+    m = normalize_mac(mac or "")
+    if not m:
+        raise ValueError("bad mac")
+    _l1, c_del = store.exec("DELETE FROM voucher_claims WHERE UPPER(mac)=?", (m,))
+    _l2, u_del = store.exec("DELETE FROM voucher_usage WHERE UPPER(mac)=?", (m,))
+    invalidate_deny_cache()
+    invalidate_usage_cache()
+    if router is not None:
+        pool_refresh_async(router, reason="delete_device")
+    return {"ok": True, "mac": m, "claims_deleted": c_del, "usage_deleted": u_del}
+
+
+def clear_devices(router=None) -> dict:
+    """Clear all claimed voucher devices and usage (keeps unredeemed codes)."""
+    _l1, c_del = store.exec("DELETE FROM voucher_claims")
+    _l2, u_del = store.exec("DELETE FROM voucher_usage")
+    invalidate_deny_cache()
+    invalidate_usage_cache()
+    if router is not None:
+        pool_refresh_async(router, reason="clear_devices")
+    return {"ok": True, "claims_deleted": c_del, "usage_deleted": u_del}
+
+
+def clear_all(router=None) -> dict:
+    """Clear ALL voucher devices, claims, usage, AND all voucher codes."""
+    _l1, c_del = store.exec("DELETE FROM voucher_claims")
+    _l2, u_del = store.exec("DELETE FROM voucher_usage")
+    _l3, v_del = store.exec("DELETE FROM vouchers")
+    invalidate_deny_cache()
+    invalidate_usage_cache()
+    if router is not None:
+        pool_refresh_async(router, reason="clear_all")
+    return {"ok": True, "vouchers_deleted": v_del, "claims_deleted": c_del,
+            "usage_deleted": u_del}
+
+
 def list_vouchers(limit: int = 200) -> list:
     rows = store.q(
         """SELECT v.code, v.quota_mb, v.note, v.created_at, v.revoked,

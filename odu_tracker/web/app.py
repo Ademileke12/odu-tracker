@@ -435,23 +435,108 @@ def create_app(cfg: Config, poller: Poller):
         })
 
     # ------------------------------------------------------------ devices
+    _GENERIC_HOSTS = frozenset({
+        "", "unknown", "unknown device", "device", "(random)", "random",
+        "localhost", "none", "n/a", "-", "--", "*", "android", "iphone",
+    })
+
+    def _dedupe_devices(rows, online_set, hidden_set, now_ts):
+        """Collapse duplicate device entries (case-variant MACs, stale IPs,
+        and randomized-MAC repeats of the same hostname)."""
+        prepared = []
+        seen_mac = {}
+        for r in rows:
+            mac = normalize_mac(r.get("mac") or "") or (r.get("mac") or "").upper()
+            if not mac or mac in hidden_set:
+                continue
+            item = dict(r)
+            item["mac"] = mac
+            item["online"] = mac in online_set
+            item["age_days"] = round((now_ts - (item.get("first_seen") or now_ts)) / 86400.0, 1)
+            item["riskreasons"] = json.loads(item.get("riskreasons") or "[]")
+            item["duplicate_macs"] = []
+            prev = seen_mac.get(mac)
+            if prev is None:
+                seen_mac[mac] = item
+                prepared.append(item)
+            else:
+                if (item["online"], item.get("last_seen") or 0) > (prev["online"], prev.get("last_seen") or 0):
+                    seen_mac[mac] = item
+                    prepared[prepared.index(prev)] = item
+
+        # Prefer online & most recently seen when deduplicating repeats
+        prepared.sort(key=lambda x: (1 if x["online"] else 0, x.get("last_seen") or 0), reverse=True)
+        by_ip = {}
+        by_host = {}
+        deduped = []
+        for item in prepared:
+            ip = (item.get("last_ip") or "").strip()
+            host = (item.get("last_hostname") or "").strip().lower()
+            host_is_specific = bool(host and host not in _GENERIC_HOSTS and len(host) >= 3)
+
+            primary = None
+            if ip and ip in by_ip:
+                primary = by_ip[ip]
+            elif host_is_specific and host in by_host:
+                primary = by_host[host]
+
+            if primary is not None:
+                # Merge duplicate into the primary (online / newest) record
+                if item["mac"] != primary["mac"] and item["mac"] not in primary["duplicate_macs"]:
+                    primary["duplicate_macs"].append(item["mac"])
+                if item.get("trusted") and not primary.get("trusted"):
+                    primary["trusted"] = 1
+                if item.get("softcut") and not primary.get("softcut"):
+                    primary["softcut"] = 1
+                if (item.get("first_seen") or now_ts) < (primary.get("first_seen") or now_ts):
+                    primary["first_seen"] = item["first_seen"]
+                    primary["age_days"] = round((now_ts - primary["first_seen"]) / 86400.0, 1)
+                continue
+
+            if ip:
+                by_ip[ip] = item
+            if host_is_specific:
+                by_host[host] = item
+            deduped.append(item)
+
+        # Final display sort: online first, then risk score, then last seen
+        deduped.sort(key=lambda x: (1 if x["online"] else 0, float(x.get("riskscore") or 0), x.get("last_seen") or 0), reverse=True)
+        return deduped
+
     @app.get("/api/devices")
     @require_auth
     def devices():
         now_ts = store.now()
-        online = store.online_macs(window=int(cfg.get("poll_interval", 15)) * 4)
+        online = {normalize_mac(m) or m.upper() for m in
+                  store.online_macs(window=int(cfg.get("poll_interval", 15)) * 4)}
+        hidden = store.hidden_macs()
         hosts = store.q(
             "SELECT d.*, "
             "  (SELECT detail FROM events WHERE events.mac=d.mac AND kind='new_device' "
             "   ORDER BY ts ASC LIMIT 1) AS first_event "
             "FROM devices d ORDER BY d.riskscore DESC, d.last_seen DESC")
-        out = []
-        for h in hosts:
-            h["online"] = h["mac"] in online
-            h["age_days"] = round((now_ts - h["first_seen"]) / 86400.0, 1)
-            h["riskreasons"] = json.loads(h.get("riskreasons") or "[]")
-            out.append(h)
-        return jsonify({"devices": out, "count": len(out)})
+        out = _dedupe_devices(hosts, online, hidden, now_ts)
+        return jsonify({"devices": out, "count": len(out), "hidden_count": len(hidden)})
+
+    @app.delete("/api/devices/<mac>")
+    @require_auth
+    def delete_device(mac):
+        m = normalize_mac(mac)
+        if not m:
+            return jsonify({"error": "bad mac"}), 400
+        body = request.get_json(silent=True) or {}
+        extra = body.get("extra_macs") or []
+        removed = store.hide_device(m, extra_macs=extra)
+        store.exec("INSERT INTO events(ts, mac, kind, level, detail) VALUES(?,?,?,?,?)",
+                   (store.now(), m, "device_remove", "info",
+                    f"removed from device list ({len(removed)} MAC(s))"))
+        return jsonify({"ok": True, "removed": removed})
+
+    @app.post("/api/devices/restore")
+    @require_auth
+    def restore_devices():
+        n = store.clear_hidden_devices()
+        return jsonify({"ok": True, "restored": n})
 
     @app.post("/api/devices/<mac>/trust")
     @require_auth
@@ -465,31 +550,6 @@ def create_app(cfg: Config, poller: Poller):
         store.exec("INSERT INTO events(ts, mac, kind, level, detail) VALUES(?,?,?,?,?)",
                    (store.now(), m, "trust_change", "info", "trusted=" + state))
         return jsonify({"ok": True})
-
-    @app.post("/api/devices/<mac>/block")
-    @require_auth
-    def block(mac):
-        m = normalize_mac(mac)
-        if not m:
-            return jsonify({"error": "bad mac"}), 400
-        want = bool((request.json or {}).get("blocked", True))
-        if not _feat("vouchers"):
-            # ZTE/FibreX: no cmd 278 gate in the firmware - blocking here
-            # would flip the DB badge while the device keeps full internet.
-            return _no_feat("device blocking (router MAC gate)")
-        result = {"db": True}
-        if want:
-            # try to add to router MAC blacklist or whitelist depending on mode
-            resp = _toggle_mac_filter(m, block=True)
-            result["router"] = resp
-        else:
-            resp = _toggle_mac_filter(m, block=False)
-            result["router"] = resp
-        store.set_blocked(m, want)
-        state = "yes" if want else "no"
-        store.exec("INSERT INTO events(ts, mac, kind, level, detail) VALUES(?,?,?,?,?)",
-                   (store.now(), m, "block_change", "warning", "blocked=" + state))
-        return jsonify(result)
 
     @app.post("/api/devices/<mac>/softcut")
     @require_auth
@@ -517,25 +577,6 @@ def create_app(cfg: Config, poller: Poller):
             f"{m} {'redirected to portal' if want else 'restored to normal DNS'}"
         )
         return jsonify({"ok": True, "softcut": want, "mac": m})
-
-    def _toggle_mac_filter(mac, block: bool):
-        """Push the MAC exclusion into the router's Wi-Fi gate (cmd 278).
-
-        Replaces the old cmd-23 path, which used wrong response shapes
-        (`data.datas` instead of top-level `datas`) and sent no CSRF token -
-        it could never succeed on this firmware. cmd 278 was proven live
-        2026-10-27 (write -> read-back -> restore). Note: cmd 278 covers Wi-Fi
-        only; wired clients bypass it.
-        """
-        try:
-            if not _feat("vouchers"):
-                return {"ok": False, "error": "MAC gate needs the ODU's "
-                                              "cmd 278 - not on this router"}
-            if block:
-                return voucher.gate_deny(poller.router, mac)
-            return voucher.gate_allow(poller.router, mac)
-        except Exception as exc:
-            return {"ok": False, "error": str(exc)}
 
     # -------------------------------------------------------------- usage
     @app.get("/api/usage")
@@ -1347,6 +1388,55 @@ def create_app(cfg: Config, poller: Poller):
             voucher.invalidate_deny_cache()
             voucher.invalidate_usage_cache()
         return jsonify({"ok": ok})
+
+    @app.delete("/api/vouchers/<code>")
+    @require_auth
+    @require_license
+    def vouchers_delete(code):
+        ok = voucher.delete_voucher(code, router=getattr(poller, "router", None))
+        if ok:
+            store.exec("INSERT INTO events(ts, kind, level, detail) "
+                       "VALUES(?,?,?,?)",
+                       (store.now(), "voucher_delete", "warning",
+                        f"deleted code={code}"))
+        return jsonify({"ok": ok})
+
+    @app.post("/api/vouchers/clear")
+    @require_auth
+    @require_license
+    def vouchers_clear_all():
+        res = voucher.clear_all(router=getattr(poller, "router", None))
+        store.exec("INSERT INTO events(ts, kind, level, detail) "
+                   "VALUES(?,?,?,?)",
+                   (store.now(), "voucher_clear_all", "warning",
+                    f"cleared {res['vouchers_deleted']} code(s), "
+                    f"{res['claims_deleted']} claim(s)"))
+        return jsonify(res)
+
+    @app.delete("/api/voucher/devices/<mac>")
+    @require_auth
+    @require_license
+    def voucher_device_delete(mac):
+        try:
+            res = voucher.delete_device(mac, router=getattr(poller, "router", None))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        store.exec("INSERT INTO events(ts, mac, kind, level, detail) "
+                   "VALUES(?,?,?,?,?)",
+                   (store.now(), res["mac"], "voucher_device_delete", "warning",
+                    f"removed voucher device ({res['claims_deleted']} claim(s))"))
+        return jsonify(res)
+
+    @app.post("/api/voucher/devices/clear")
+    @require_auth
+    @require_license
+    def voucher_devices_clear():
+        res = voucher.clear_devices(router=getattr(poller, "router", None))
+        store.exec("INSERT INTO events(ts, kind, level, detail) "
+                   "VALUES(?,?,?,?)",
+                   (store.now(), "voucher_devices_clear", "warning",
+                    f"cleared all voucher devices ({res['claims_deleted']} claim(s))"))
+        return jsonify(res)
 
     @app.get("/api/voucher/validity")
     @require_auth

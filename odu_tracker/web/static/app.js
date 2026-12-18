@@ -954,7 +954,7 @@ function go(tab) {
     websites:  ["Websites", "Per-device browsing activity (DNS log)"],
     vouchers:  ["Vouchers", "Codes, shared data pool & device gating"],
     speed:     ["Speed test", "Real throughput over your line"],
-    alerts:    ["Alerts", "New devices, blocks and router events"],
+    alerts:    ["Alerts", "New devices, soft cuts and router events"],
     settings:  ["Settings", "Counter resets, DNS log, raw data"],
   };
   const t = titles[tab] || ["ODU Tracker", ""];
@@ -1119,6 +1119,12 @@ async function pollDevices() {
   try {
     const d = await api("/api/devices");
     S.devices = d.devices || [];
+    const hiddenN = d.hidden_count || 0;
+    const restoreBtn = $("#btnDevRestore");
+    if (restoreBtn) {
+      restoreBtn.hidden = hiddenN <= 0;
+      restoreBtn.textContent = `Restore ${hiddenN} removed`;
+    }
     $("#devOnlineCount").textContent = `${S.devices.filter(x => x.online).length} online / ${S.devices.length} known`;
     // dashboard chips
     const online = S.devices.filter(x => x.online);
@@ -1140,26 +1146,35 @@ function renderDevTable() {
       : '<span class="badge gray">offline</span>';
     const flags = [];
     if (x.trusted) flags.push('<span class="badge green">trusted</span>');
-    if (x.blocked) flags.push('<span class="badge red">blocked</span>');
     if (x.softcut) flags.push('<span class="badge orange">soft cut</span>');
     if (!x.trusted && x.age_days < 7) flags.push('<span class="badge yellow">new</span>');
     return `<tr>
       <td><b>${esc(x.last_hostname || "unknown")}</b><br><span class="tagline">${esc(x.vendor || (x.mac.startsWith("2E") || x.mac.startsWith("62") ? "randomized MAC" : "unknown vendor"))}</span></td>
       <td class="mono">${esc(x.last_ip || "…")}</td>
       <td class="mono" style="font-size:.72rem">${esc(x.mac)}</td>
-      <td>${badge}<div style="margin-top:4px">${flags.join(" ")}</div></td>
+      <td>${badge}<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">${flags.join("")}</div></td>
       <td><span class="tr-pill tr-${lvl}" title="score ${(+x.riskscore).toFixed(2)}">${lvl}</span></td>
       <td>${fmtDT(x.first_seen)}</td>
-      <td class="right">
+      <td class="right"><div class="act-row">
         <button class="btn xs" data-act="trust" data-mac="${esc(x.mac)}">${x.trusted ? "Untrust" : "Trust"}</button>
         <button class="btn xs ${x.softcut ? "" : "warn"}" data-act="softcut" data-mac="${esc(x.mac)}" title="DNS hijack (keeps WiFi)">${x.softcut ? "Lift Cut" : "Soft Cut"}</button>
-        <button class="btn xs ${x.blocked ? "" : "danger"}" data-act="block" data-mac="${esc(x.mac)}" title="Router MAC filter (kicks off WiFi)">${x.blocked ? "Unblock" : "Block"}</button>
-      </td></tr>`;
+        <button class="btn xs danger" data-act="remove" data-mac="${esc(x.mac)}" title="Remove device from list">Remove</button>
+      </div></td></tr>`;
   }).join("") || '<tr><td colspan="7"><div class="empty">no devices matched</div></td></tr>';
 }
 $("#devSearch").addEventListener("input", renderDevTable);
+const _btnDevRestore = $("#btnDevRestore");
+if (_btnDevRestore) {
+  _btnDevRestore.addEventListener("click", async () => {
+    try {
+      await api("/api/devices/restore", {method: "POST"});
+      toast("Removed devices restored");
+      pollDevices();
+    } catch (err) { toast("Failed: " + err.message); }
+  });
+}
 document.addEventListener("click", async e => {
-  const b = e.target.closest('button[data-act="trust"],button[data-act="block"],button[data-act="softcut"]');
+  const b = e.target.closest('button[data-act="trust"],button[data-act="softcut"],button[data-act="remove"]');
   if (!b) return;
   const {act, mac} = b.dataset;
   try {
@@ -1172,12 +1187,12 @@ document.addEventListener("click", async e => {
       const dev = S.devices.find(x => x.mac === mac);
       await api(`/api/devices/${mac}/softcut`, {method: "POST",
         body: JSON.stringify({softcut: !(dev && dev.softcut)})});
-      toast(dev && dev.softcut ? "Soft cut removed" : "Device soft cut (DNS hijack) 🚫");
-    } else {
+      toast(dev && dev.softcut ? "Soft cut removed" : "Device soft cut (DNS hijack)");
+    } else if (act === "remove") {
       const dev = S.devices.find(x => x.mac === mac);
-      await api(`/api/devices/${mac}/block`, {method: "POST",
-        body: JSON.stringify({blocked: !(dev && dev.blocked)})});
-      toast(dev && dev.blocked ? "Device unblocked on router" : "Device blocked on router ⛔");
+      await api(`/api/devices/${mac}`, {method: "DELETE",
+        body: JSON.stringify({extra_macs: (dev && dev.duplicate_macs) || []})});
+      toast("Device removed from list");
     }
     pollDevices();
   } catch (err) { toast("Failed: " + err.message); }
@@ -1260,7 +1275,7 @@ function renderVoucherUsage(u) {
   if (!tb) return;
   const rows = (u && u.devices) || [];
   if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="5"><div class="empty">no claimed devices yet</div></td></tr>';
+    tb.innerHTML = '<tr><td colspan="6"><div class="empty">no claimed devices yet</div></td></tr>';
     return;
   }
   const fmtGB = mb => (mb / 1024).toFixed(mb >= 10240 ? 0 : 1) + " GB";
@@ -1276,7 +1291,8 @@ function renderVoucherUsage(u) {
       `<td class="right">${fmtGB(r.used_mb)}</td>` +
       `<td class="right">${fmtGB(r.quota_mb)}</td>` +
       `<td class="right">${fmtGB(r.remaining_mb)}</td>` +
-      `<td>${badge}</td></tr>`;
+      `<td>${badge}</td>` +
+      `<td class="right"><div class="act-row"><button class="btn xs danger" data-vdevdel="${esc(r.mac)}">Remove</button></div></td></tr>`;
   }).join("");
 }
 
@@ -1431,10 +1447,12 @@ function renderVoucherTable(list) {
   $("#vTable tbody").innerHTML = list.map(v => {
     const badge = v.status === "claimed" ? '<span class="badge green">claimed</span>'
       : v.status === "revoked" ? '<span class="badge gray">revoked</span>'
+      : v.status === "expired" ? '<span class="badge gray">expired</span>'
       : '<span class="badge yellow">active</span>';
     const dev = v.mac ? `<span class="mono" style="font-size:.72rem">${esc(v.mac)}</span>` : "…";
-    const act = v.status === "active"
-      ? `<button class="btn xs danger" data-vrevoke="${esc(v.code)}">Revoke</button>` : "";
+    const revokeBtn = v.status === "active"
+      ? `<button class="btn xs warn" data-vrevoke="${esc(v.code)}">Revoke</button>` : "";
+    const delBtn = `<button class="btn xs danger" data-vdel="${esc(v.code)}">Delete</button>`;
     return `<tr>
       <td class="mono"><b>${esc(v.code)}</b></td>
       <td class="right">${fmtGB(v.quota_mb)}</td>
@@ -1442,7 +1460,7 @@ function renderVoucherTable(list) {
       <td>${dev}</td>
       <td>${v.claimed_at ? fmtDT(v.claimed_at) : "…"}</td>
       <td>${esc(v.note || "")}</td>
-      <td class="right">${act}</td></tr>`;
+      <td class="right"><div class="act-row">${revokeBtn}${delBtn}</div></td></tr>`;
   }).join("") || '<tr><td colspan="7"><div class="empty">no codes yet, generate some above</div></td></tr>';
 }
 
@@ -1479,14 +1497,56 @@ $("#btnVClaim").addEventListener("click", async () => {
 });
 
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button[data-vrevoke]");
-  if (!b) return;
-  try {
-    await api(`/api/vouchers/${b.dataset.vrevoke}/revoke`, {method: "POST"});
-    toast("Code revoked");
-    pollVouchers();
-  } catch (err) { toast("Failed: " + err.message); }
+  const rev = e.target.closest("button[data-vrevoke]");
+  if (rev) {
+    try {
+      await api(`/api/vouchers/${rev.dataset.vrevoke}/revoke`, {method: "POST"});
+      toast("Code revoked");
+      pollVouchers();
+    } catch (err) { toast("Failed: " + err.message); }
+    return;
+  }
+  const del = e.target.closest("button[data-vdel]");
+  if (del) {
+    try {
+      await api(`/api/vouchers/${del.dataset.vdel}`, {method: "DELETE"});
+      toast("Voucher code deleted");
+      pollVouchers();
+    } catch (err) { toast("Failed: " + err.message); }
+    return;
+  }
+  const devDel = e.target.closest("button[data-vdevdel]");
+  if (devDel) {
+    try {
+      await api(`/api/voucher/devices/${devDel.dataset.vdevdel}`, {method: "DELETE"});
+      toast("Voucher device removed");
+      pollVouchers();
+    } catch (err) { toast("Failed: " + err.message); }
+  }
 });
+
+const _btnVClearAll = $("#btnVClearAll");
+if (_btnVClearAll) {
+  _btnVClearAll.addEventListener("click", () =>
+    armConfirm(_btnVClearAll, "Tap again to delete ALL codes & devices", "Clear all codes & devices", async () => {
+      try {
+        await api("/api/vouchers/clear", {method: "POST"});
+        toast("All voucher codes and devices cleared");
+        pollVouchers();
+      } catch (err) { toast("Failed: " + err.message); }
+    }));
+}
+const _btnVDevClear = $("#btnVDevClear");
+if (_btnVDevClear) {
+  _btnVDevClear.addEventListener("click", () =>
+    armConfirm(_btnVDevClear, "Tap again to clear ALL voucher devices", "Clear all devices", async () => {
+      try {
+        await api("/api/voucher/devices/clear", {method: "POST"});
+        toast("All voucher devices cleared");
+        pollVouchers();
+      } catch (err) { toast("Failed: " + err.message); }
+    }));
+}
 
 /* rank cache fed from /api/sites.clients (device names joined server-side) */
 let RANK = [];

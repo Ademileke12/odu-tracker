@@ -43,6 +43,7 @@ def extract_devices(resp: dict):
     for key in DEVICE_LIST_KEYS:
         items = data.get(key)
         if isinstance(items, list) and items:
+            seen_macs = {}
             for raw in items:
                 if not isinstance(raw, dict):
                     continue
@@ -50,16 +51,26 @@ def extract_devices(resp: dict):
                                     raw.get("MacAddr") or raw.get("sta_mac"))
                 ip = raw.get("ip") or raw.get("ip_addr") or raw.get("IpAddr")
                 if mac:
-                    out.append({
+                    rec = {
                         "mac": mac,
                         "ip": ip or "",
                         "iface": raw.get("interface") or raw.get("iface") or "",
                         "hostname": raw.get("hostname") or raw.get("name") or "",
                         "raw": raw,
-                    })
-            # join with device-name table variants that use ip only?
-            if out:
-                return out
+                    }
+                    prev = seen_macs.get(mac)
+                    if prev is None:
+                        seen_macs[mac] = rec
+                    else:
+                        # Merge richer fields if router reported the same MAC twice
+                        if not prev["ip"] and rec["ip"]:
+                            prev["ip"] = rec["ip"]
+                        if not prev["hostname"] and rec["hostname"]:
+                            prev["hostname"] = rec["hostname"]
+                        if not prev["iface"] and rec["iface"]:
+                            prev["iface"] = rec["iface"]
+            if seen_macs:
+                return list(seen_macs.values())
     return out
 
 

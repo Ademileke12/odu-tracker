@@ -81,7 +81,7 @@
       <div class="feat">
         <div class="f"><div class="fi">↓</div>Usage totals, hourly charts &amp; reset-from-now counter</div>
         <div class="f"><div class="fi">◉</div>New &amp; dangerous device alerts (MAC risk engine)</div>
-        <div class="f"><div class="fi">⊘</div>One-click device block via the router's firewall</div>
+        <div class="f"><div class="fi">⊘</div>One-click device soft cut &amp; clean device management</div>
         <div class="f"><div class="fi">⊙</div>DNS-logged visited websites per device</div>
       </div>
     </div>
@@ -129,7 +129,7 @@
         <h2>Every device<br><em>on the radar.</em></h2>
         <p class="lede">Every phone, laptop and IoT gadget on your network with
            name, IP, vendor and risk score. One tap to trust, soft-cut or
-           block it - pushed to the router.</p>
+           remove it right from the dashboard.</p>
       </div>
       <div class="p-slide">
         <h2>Danger gets<br><em>flagged.</em></h2>
@@ -354,7 +354,10 @@
         <div class="card">
           <div class="card-head">
             <h3>Connected &amp; known devices</h3>
-            <input class="search" id="devSearch" placeholder="Filter by name, IP or MAC…">
+            <div class="head-actions">
+              <button class="btn xs ghost" id="btnDevRestore" hidden>Restore removed</button>
+              <input class="search" id="devSearch" placeholder="Filter by name, IP or MAC…">
+            </div>
           </div>
           <div class="tablewrap"><table id="devTable">
             <thead><tr><th>Device</th><th>IP</th><th>MAC</th><th>Status</th><th>Risk</th><th>First seen</th><th class="right">Actions</th></tr></thead>
@@ -492,7 +495,13 @@
         </div>
 
         <div class="card" style="margin-top:16px">
-          <div class="card-head"><h3>Codes</h3><span class="tagline" id="vCountTag"></span></div>
+          <div class="card-head">
+            <h3>Codes</h3>
+            <div class="head-actions">
+              <span class="tagline" id="vCountTag"></span>
+              <button class="btn xs danger" id="btnVClearAll">Clear all codes &amp; devices</button>
+            </div>
+          </div>
           <div class="tablewrap"><table id="vTable">
             <thead><tr><th>Code</th><th class="right">Quota</th><th>Status</th><th>Device</th><th>Claimed</th><th>Note</th><th class="right">Actions</th></tr></thead>
             <tbody></tbody>
@@ -500,10 +509,16 @@
         </div>
 
         <div class="card" style="margin-top:16px">
-          <div class="card-head"><h3>Device data</h3><span class="tagline">estimated from the shared SIM counter (time-share split); a device cut off here can buy a new code to get back on</span></div>
+          <div class="card-head">
+            <h3>Device data</h3>
+            <div class="head-actions">
+              <span class="tagline">estimated from the shared SIM counter (time-share split)</span>
+              <button class="btn xs danger" id="btnVDevClear">Clear all devices</button>
+            </div>
+          </div>
           <div class="tablewrap"><table id="vUsageTable">
-            <thead><tr><th>Device</th><th class="right">Used</th><th class="right">Quota</th><th class="right">Remaining</th><th>Status</th></tr></thead>
-            <tbody><tr><td colspan="5"><div class="empty">no claimed devices yet</div></td></tr></tbody>
+            <thead><tr><th>Device</th><th class="right">Used</th><th class="right">Quota</th><th class="right">Remaining</th><th>Status</th><th class="right">Actions</th></tr></thead>
+            <tbody><tr><td colspan="6"><div class="empty">no claimed devices yet</div></td></tr></tbody>
           </table></div>
         </div>
 

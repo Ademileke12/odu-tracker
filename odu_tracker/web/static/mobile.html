@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#efece4">
+<meta name="theme-color" content="#f6f7f9">
 <title>ODU Tracker</title>
 <style>
 /* ============================================================
-   ODU TRACKER phone dashboard, (/mobile, served to the Android app)
-   LIGHT ONLY by design: cream paper + dot grid + sticker accents,
-   the same visual language as the public site.
+   ODU TRACKER phone dashboard (/mobile, served to Android app)
+   Lumina Studio aesthetic: crisp alabaster canvas, pure white
+   cards with hairline borders, diffused shadows, rich amber &
+   deep teal accents, and consistent button padding & margins.
    Everything is local; no web fonts, no external requests.
    ============================================================ */
 :root{
-  --paper:#efece4; --panel:#ffffff; --panel2:#fbfaf5;
-  --ink:#0a0a0a; --mut:#5f5b52; --faint:#8b867c;
-  --hair:rgba(10,10,10,.14); --hair2:rgba(10,10,10,.08);
-  --acc:#ffb632; --acc2:#ffd77a; --green:#1f7a43; --red:#e5484d;
-  --dot:rgba(10,10,10,.13);
+  --paper:#f6f7f9; --panel:#ffffff; --panel2:#f8fafc;
+  --ink:#0f172a; --mut:#475569; --faint:#64748b;
+  --hair:#e5e7eb; --hair2:#eef2f7;
+  --acc:#f59e0b; --acc2:#d97706; --green:#0d9488; --red:#e11d48;
+  --shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.05);
+  --shadow-sm:0 1px 3px rgba(15,23,42,.06);
   --mono:ui-monospace,'SF Mono','Roboto Mono',Menlo,monospace;
   --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom);
 }
@@ -25,206 +27,195 @@
 html,body{height:100%}
 body{
   background:var(--paper);
-  background-image:radial-gradient(var(--dot) 1.2px, transparent 1.2px);
-  background-size:22px 22px;
-  color:var(--ink);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;
+  color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   overscroll-behavior-y:contain;-webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
 }
 button{font-family:inherit}
 .delay{font-family:var(--mono)}
 
 /* ---------- top bar ---------- */
 .top{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;
-  padding:calc(10px + var(--sat)) 16px 10px;background:rgba(239,236,228,.9);
-  backdrop-filter:blur(10px);border-bottom:1.5px solid var(--ink)}
-.top .mark{width:32px;height:32px;border-radius:10px;background:var(--acc);
-  border:1.5px solid var(--ink);display:grid;place-items:center;
-  font-weight:900;color:var(--ink);font-size:15px;flex:none}
-.top b{font-size:16px;font-weight:900;letter-spacing:.3px}
-.top b i{font-style:normal;color:#b98a00}
-.chip{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:700;
-  padding:5px 10px;border-radius:999px;border:1.5px solid var(--ink);
-  background:var(--panel);display:flex;align-items:center;gap:6px;color:var(--mut)}
-.chip i{width:7px;height:7px;border-radius:50%;background:#c9c4b8}
-.chip.on{color:var(--green);border-color:var(--green)}
-.chip.on i{background:var(--green);box-shadow:0 0 7px var(--green)}
-.chip.bad{color:var(--red);border-color:var(--red)}
+  padding:calc(12px + var(--sat)) 16px 12px;background:rgba(246,247,249,.9);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--hair)}
+.top .mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#fbbf24,#f59e0b);
+  display:grid;place-items:center;box-shadow:0 3px 10px rgba(245,158,11,.28);
+  font-weight:900;color:#1c1402;font-size:15px;flex:none}
+.top b{font-size:16px;font-weight:800;letter-spacing:-.2px}
+.top b i{font-style:normal;color:var(--acc2)}
+.chip{margin-left:auto;font-family:var(--mono);font-size:10.5px;font-weight:700;
+  padding:6px 11px;border-radius:999px;border:1px solid var(--hair);
+  background:var(--panel);display:flex;align-items:center;gap:6px;color:var(--mut);
+  box-shadow:var(--shadow-sm)}
+.chip i{width:7px;height:7px;border-radius:50%;background:#cbd5e1}
+.chip.on{color:var(--green);border-color:rgba(13,148,136,.3);background:rgba(13,148,136,.08)}
+.chip.on i{background:var(--green);box-shadow:0 0 7px rgba(13,148,136,.6)}
+.chip.bad{color:var(--red);border-color:rgba(225,29,72,.3);background:rgba(225,29,72,.08)}
 .chip.bad i{background:var(--red)}
-.chip.trial{color:var(--acc);border-color:var(--acc)}
-.chip.trial i{background:var(--acc);box-shadow:0 0 7px var(--acc)}
-[hidden]{display:none!important}   /* hidden attr always wins over display rules */
-#trialChip + .chip{margin-left:8px}  /* keep trial+conn snug at the right edge */
+.chip.trial{color:var(--acc2);border-color:rgba(217,119,6,.3);background:rgba(245,158,11,.1)}
+.chip.trial i{background:var(--acc)}
+[hidden]{display:none!important}
+#trialChip + .chip{margin-left:8px}
 
 /* ---------- views ---------- */
-main{padding:16px 14px calc(86px + var(--sab))}
+main{padding:18px 16px calc(90px + var(--sab))}
 .view{display:none}
 .view.show{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1}}
 
-.h{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:1.6px;
-  color:var(--mut);text-transform:uppercase;margin:18px 4px 10px;
+.h{font-size:11px;font-weight:700;letter-spacing:1.2px;
+  color:var(--faint);text-transform:uppercase;margin:20px 2px 10px;
   display:flex;align-items:center;gap:8px}
 .h:first-child{margin-top:0}
-.h:after{content:'';flex:1;height:1.5px;background:var(--hair)}
+.h:after{content:'';flex:1;height:1px;background:var(--hair)}
 
 /* ---------- shared card + rows ---------- */
-.card{background:var(--panel);border:1.5px solid var(--ink);border-radius:16px;
-  padding:14px 15px;box-shadow:3px 3px 0 rgba(10,10,10,.85);margin-bottom:12px}
-.card.flat{box-shadow:none;border-color:var(--hair)}
-.k{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:1.2px;
-  text-transform:uppercase;color:var(--mut)}
-.row{display:flex;align-items:center;gap:11px;background:var(--panel);
-  border:1.5px solid var(--hair);border-radius:14px;padding:12px 13px;
-  margin-bottom:8px}
-.row.press:active{transform:scale(.985)}
+.card{background:var(--panel);border:1px solid var(--hair);border-radius:16px;
+  padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.card.flat{box-shadow:var(--shadow-sm);border-color:var(--hair)}
+.k{font-size:10.5px;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;color:var(--faint)}
+.row{display:flex;align-items:center;gap:12px;background:var(--panel);
+  border:1px solid var(--hair);border-radius:14px;padding:13px 14px;
+  margin-bottom:10px;box-shadow:var(--shadow-sm);transition:border-color .15s}
+.row.press:active{transform:scale(.99)}
 
-/* ---------- buttons ---------- */
-.btn{display:block;width:100%;padding:14px;border:1.5px solid var(--ink);
-  border-radius:13px;background:var(--ink);color:var(--paper);
-  font-weight:800;font-size:15px;letter-spacing:.4px;cursor:pointer;
-  box-shadow:3px 3px 0 var(--acc);transition:transform .06s,box-shadow .06s}
-.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--acc)}
-.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
-.btn.ghost:active{box-shadow:1px 1px 0 var(--ink)}
-.btn.warn{background:var(--red);color:#fff;box-shadow:3px 3px 0 var(--ink)}
+/* ---------- buttons (consistent padding & margins) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  width:100%;min-height:44px;padding:11px 16px;border:1px solid transparent;
+  border-radius:12px;background:var(--ink);color:#ffffff;
+  font-weight:700;font-size:14px;letter-spacing:.2px;cursor:pointer;
+  box-shadow:0 2px 8px rgba(15,23,42,.12);transition:transform .08s,opacity .15s}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--hair);box-shadow:var(--shadow-sm)}
+.btn.warn{background:rgba(245,158,11,.13);color:#b45309;border-color:rgba(217,119,6,.3);box-shadow:none}
+.btn.danger{background:rgba(225,29,72,.10);color:var(--red);border-color:rgba(225,29,72,.28);box-shadow:none}
+.btn.sm{min-height:36px;padding:8px 12px;font-size:12px;border-radius:10px;width:auto}
 .btn[disabled]{opacity:.55;pointer-events:none}
-.spin{display:inline-block;width:15px;height:15px;border:2.5px solid rgba(0,0,0,.25);
-  border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;
-  vertical-align:-3px}
-.spin.dark{border-color:rgba(10,10,10,.25);border-top-color:var(--ink)}
+.spin{display:inline-block;width:15px;height:15px;border:2.5px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px}
+.spin.dark{border-color:rgba(15,23,42,.2);border-top-color:var(--ink)}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* ---------- pills / tags ---------- */
-.pill{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:4px 9px;
-  border-radius:999px;letter-spacing:.6px;border:1.5px solid var(--ink);flex:none}
-.pill.acc{background:var(--acc);color:var(--ink)}
-.pill.grn{background:#dff3e5;color:var(--green);border-color:var(--green)}
-.pill.red{background:#fbe3e4;color:var(--red);border-color:var(--red)}
+.pill{font-family:var(--mono);font-size:10px;font-weight:700;padding:4px 9px;
+  border-radius:999px;letter-spacing:.4px;border:1px solid var(--hair);flex:none}
+.pill.acc{background:rgba(245,158,11,.14);color:var(--acc2);border-color:rgba(217,119,6,.25)}
+.pill.grn{background:rgba(13,148,136,.12);color:var(--green);border-color:rgba(13,148,136,.25)}
+.pill.red{background:rgba(225,29,72,.1);color:var(--red);border-color:rgba(225,29,72,.25)}
 .pill.mut{background:var(--panel2);color:var(--mut);border-color:var(--hair)}
-.tag{font-family:var(--mono);font-size:9px;font-weight:700;padding:3px 7px;
-  border-radius:7px;letter-spacing:.5px;flex:none;border:1.5px solid}
-.tag.risk-hi{background:#fbe3e4;color:var(--red);border-color:#f2b8ba}
-.tag.risk-md{background:#fff3d6;color:#8a6016;border-color:#edc98a}
-.tag.risk-lo{background:#dff3e5;color:var(--green);border-color:#b5dfc5}
+.tag{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:3px 8px;
+  border-radius:999px;letter-spacing:.3px;flex:none;border:1px solid transparent}
+.tag.risk-hi{background:rgba(225,29,72,.1);color:var(--red)}
+.tag.risk-md{background:rgba(245,158,11,.14);color:#b45309}
+.tag.risk-lo{background:rgba(13,148,136,.12);color:var(--green)}
 .tag.iface{background:var(--panel2);color:var(--mut);border-color:var(--hair)}
-.tag.block{background:#fbe3e4;color:var(--red);border-color:var(--red)}
+.tag.warn{background:rgba(249,115,22,.14);color:#ea580c}
 
 /* ---------- gauge (home) ---------- */
-.gauge{position:relative;display:flex;justify-content:center;padding:10px 0 0}
-.gauge svg{width:216px;height:216px;transform:rotate(-90deg)}
-.gauge .ring-bg{stroke:#e3ddcf}
+.gauge{position:relative;display:flex;justify-content:center;padding:10px 0 4px}
+.gauge svg{width:214px;height:214px;transform:rotate(-90deg)}
+.gauge .ring-bg{stroke:#e5e7eb}
 .gauge .ring-fg{stroke:var(--acc);transition:stroke-dashoffset .7s ease}
 .gauge .center{position:absolute;inset:0;display:grid;place-content:center;
   text-align:center;pointer-events:none}
-.gauge .big{font-family:var(--mono);font-size:42px;font-weight:700;line-height:1;
+.gauge .big{font-family:var(--mono);font-size:40px;font-weight:700;line-height:1;
   letter-spacing:-1px}
-.gauge .big small{font-size:16px;color:var(--mut);font-weight:400;letter-spacing:0}
-.gauge .cap{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--mut);
-  letter-spacing:1.6px;text-transform:uppercase;margin-top:8px}
-.gauge .sub{font-size:12.5px;color:var(--faint);margin-top:3px}
+.gauge .big small{font-size:15px;color:var(--mut);font-weight:500;letter-spacing:0}
+.gauge .cap{font-size:10px;font-weight:700;color:var(--faint);
+  letter-spacing:1.3px;text-transform:uppercase;margin-top:8px}
+.gauge .sub{font-size:12px;color:var(--faint);margin-top:3px}
 
 /* ---------- stat cards ---------- */
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.stat{background:var(--panel);border:1.5px solid var(--hair);border-radius:14px;
-  padding:12px 13px}
-.stat .v{font-family:var(--mono);font-size:20px;font-weight:700;margin-top:4px;
-  white-space:nowrap}
-.stat .v small{font-size:11px;color:var(--mut);font-weight:400}
-.stat .v.acc{color:#b98a00}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.stat{background:var(--panel);border:1px solid var(--hair);border-radius:14px;
+  padding:14px;box-shadow:var(--shadow-sm)}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:700;margin-top:6px;white-space:nowrap}
+.stat .v small{font-size:11px;color:var(--mut);font-weight:500}
+.stat .v.acc{color:var(--acc2)}
 .stat .v.grn{color:var(--green)}
 
 /* ---------- sparkline ---------- */
-.spark svg{width:100%;height:64px;display:block;margin-top:6px}
-.spark .ln{fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linejoin:round;
-  stroke-linecap:round}
+.spark svg{width:100%;height:64px;display:block;margin-top:8px}
+.spark .ln{fill:none;stroke:var(--green);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .spark .ar{fill:url(#sg)}
 
 /* ---------- data-usage card (daily / weekly / monthly) ---------- */
 .khead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.khead .utotal{font-family:var(--mono);font-size:12px;font-weight:700;
-  color:#b98a00;white-space:nowrap}
+.khead .utotal{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--acc2);white-space:nowrap}
 #uChart{width:100%;height:auto;display:block;margin-top:12px}
-#uChart .ubar{fill:var(--acc);stroke:var(--ink);stroke-width:1.3}
-#uChart text{font-family:var(--mono);font-size:9px;font-weight:700;
-  fill:var(--faint);letter-spacing:.3px}
-#uNote{font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:7px;
-  min-height:12px;letter-spacing:.4px}
+#uChart .ubar{fill:var(--acc);stroke:none}
+#uChart text{font-family:var(--mono);font-size:9px;font-weight:600;fill:var(--faint);letter-spacing:.3px}
+#uNote{font-size:11px;color:var(--faint);margin-top:8px;min-height:14px}
 
 /* ---------- device rows ---------- */
 .dev{flex-wrap:wrap}
 .dev .main{min-width:0;flex:1}
-.dev .t{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis}
+.dev .t{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dev .s{font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:3px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dev.expand{border-color:var(--ink);box-shadow:3px 3px 0 rgba(10,10,10,.85)}
-/* action buttons get their own full-width row so three of them fit a phone
-   screen instead of squeezing/overflowing the card */
-.dev .actions{display:none;width:100%;flex:1 0 100%;margin-top:11px;gap:7px}
+.dev.expand{border-color:var(--acc);box-shadow:var(--shadow)}
+.dev .actions{display:none;width:100%;flex:1 0 100%;margin-top:12px;gap:8px}
 .dev.expand .actions{display:flex}
-.dev .actions .btn{padding:9px 4px;font-size:12px;border-radius:11px;
-  flex:1;min-width:0;white-space:nowrap;letter-spacing:.2px}
-.dot{width:9px;height:9px;border-radius:50%;background:#cfc9bb;flex:none}
-.dot.on{background:var(--green);box-shadow:0 0 7px var(--green)}
-.dot.blk{background:var(--red)}
+.dev .actions .btn{min-height:38px;padding:8px 10px;font-size:12px;border-radius:10px;
+  flex:1;min-width:0;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#cbd5e1;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 7px rgba(13,148,136,.6)}
 
 /* ---------- segmented controls / bars ---------- */
-.seg{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
-.seg button{flex:1;min-width:54px;padding:9px 0;border:1.5px solid var(--hair);
-  border-radius:11px;background:var(--panel2);color:var(--ink);
-  font-family:var(--mono);font-size:13px;font-weight:700;cursor:pointer}
-.seg button.act{background:var(--ink);color:var(--paper);border-color:var(--ink);
-  box-shadow:2px 2px 0 var(--acc)}
-.bar{height:9px;border:1.5px solid var(--ink);border-radius:99px;
-  background:var(--panel2);overflow:hidden;margin-top:9px}
-.bar i{display:block;height:100%;background:var(--acc);width:0%;
-  transition:width .6s ease}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;background:var(--panel2);
+  padding:4px;border-radius:12px;border:1px solid var(--hair)}
+.seg button{flex:1;min-width:54px;padding:8px 6px;border:1px solid transparent;
+  border-radius:9px;background:transparent;color:var(--mut);
+  font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+.seg button.act{background:var(--panel);color:var(--ink);border-color:var(--hair);
+  box-shadow:var(--shadow-sm)}
+.bar{height:8px;border:none;border-radius:99px;background:var(--hair2);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--acc);width:0%;transition:width .6s ease}
 
 /* ---------- alerts ---------- */
-.alert{display:flex;gap:11px;align-items:flex-start;background:var(--panel);
-  border:1.5px solid var(--hair);border-radius:14px;padding:12px 13px;
-  margin-bottom:8px}
-.alert .lv{width:10px;height:10px;border-radius:50%;margin-top:4px;flex:none;
-  border:1.5px solid var(--ink)}
-.lv.info{background:#bfdcff}.lv.warning{background:var(--acc)}
-.lv.danger{background:#ffb4b7}.lv.success{background:#8fe0ae}
+.alert{display:flex;gap:12px;align-items:flex-start;background:var(--panel);
+  border:1px solid var(--hair);border-radius:14px;padding:13px 14px;
+  margin-bottom:10px;box-shadow:var(--shadow-sm)}
+.alert .lv{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none}
+.lv.info{background:#38bdf8}.lv.warning{background:var(--acc)}
+.lv.danger{background:var(--red)}.lv.success{background:var(--green)}
 .alert .t{font-size:14px;font-weight:700}
 .alert .s{font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:3px}
-.alert.unread{border-color:var(--ink);box-shadow:3px 3px 0 rgba(10,10,10,.85)}
+.alert.unread{border-color:var(--acc);box-shadow:var(--shadow)}
 
 /* ---------- speed / sites / more ---------- */
 .spd .v{font-family:var(--mono);font-size:30px;font-weight:700;line-height:1}
-.spd .v small{font-size:13px;color:var(--mut);font-weight:400}
-.mini{display:flex;justify-content:space-between;font-family:var(--mono);
-  font-size:11px;color:var(--mut);padding:7px 2px;border-top:1.5px solid var(--hair2)}
+.spd .v small{font-size:13px;color:var(--mut);font-weight:500}
+.mini{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);
+  font-size:11.5px;color:var(--mut);padding:9px 2px;border-top:1px solid var(--hair2)}
 .mini:first-child{border-top:none}
 .mini b{color:var(--ink)}
-.empty{text-align:center;color:var(--faint);font-size:13px;padding:30px 0}
-.skip{margin:0 4px 10px}
+.empty{text-align:center;color:var(--faint);font-size:13px;padding:28px 0}
+.skip{margin:4px 0 12px}
 
 /* ---------- toast ---------- */
 #toast{position:fixed;left:50%;bottom:calc(96px + var(--sab));transform:translateX(-50%);
-  z-index:40;background:var(--ink);color:var(--paper);font-size:12.5px;
-  font-weight:600;padding:9px 16px;border-radius:11px;border:1.5px solid var(--ink);
-  box-shadow:3px 3px 0 var(--acc);opacity:0;pointer-events:none;transition:opacity .2s}
+  z-index:40;background:var(--ink);color:#ffffff;font-size:12.5px;
+  font-weight:600;padding:10px 18px;border-radius:12px;
+  box-shadow:0 10px 28px rgba(15,23,42,.24);opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 
 /* ---------- bottom nav ---------- */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;
-  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);
-  border-top:1.5px solid var(--ink);padding-bottom:var(--sab)}
+  background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
+  border-top:1px solid var(--hair);padding-bottom:var(--sab)}
 nav button{flex:1;background:none;border:none;color:var(--faint);
-  display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:9px 0 8px;font-size:10px;font-weight:700;letter-spacing:.4px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:10px 0 9px;font-size:10.5px;font-weight:700;letter-spacing:.2px;
   cursor:pointer;position:relative}
-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;
+nav button svg{width:21px;height:21px;stroke:currentColor;fill:none;
   stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.act{color:var(--ink)}
-nav button.act svg{stroke:#b98a00}
-nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
-  border:1.5px solid var(--ink);color:#fff;font-size:9px;font-weight:800;
-  min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;
-  padding:0 4px}
+nav button.act svg{stroke:var(--acc2)}
+nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
+  color:#fff;font-size:9px;font-weight:800;min-width:17px;height:17px;border-radius:9px;
+  display:grid;place-items:center;padding:0 5px}
 
 /* ---------- login ---------- */
 #login{position:fixed;inset:0;z-index:20;background:var(--paper);
@@ -353,7 +344,7 @@ nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
     <div class="ps">
       <b>Every device on the radar</b>
       <span>Phones, laptops and IoT on your network with name, IP, vendor and
-        risk score. Tap to trust, soft-cut or block.</span>
+        risk score. Tap to trust, soft-cut or remove.</span>
     </div>
     <div class="ps">
       <b>Danger gets flagged</b>
@@ -484,8 +475,9 @@ nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
   <!-- ------------------------------------------------ devices -->
   <section class="view" id="v-dev">
     <div class="h">Devices <span id="devCount" style="color:var(--ink)">0</span></div>
+    <button class="btn ghost sm" id="mDevRestore" hidden style="margin-bottom:10px">Restore removed</button>
     <div id="devList"><div class="empty">loading…</div></div>
-    <p class="empty" style="padding:6px 0">Tap a device for actions. Blocked devices stay on Wi-Fi and get parked on the voucher portal. New devices get no internet until they claim a code - enforcement runs on the ODU-Tracker desktop app on this LAN, not on the phone.</p>
+    <p class="empty" style="padding:8px 0">Tap a device to trust, soft-cut (DNS portal redirect), or remove it from this list.</p>
   </section>
 
   <!-- ------------------------------------------------ alerts -->
@@ -508,6 +500,18 @@ nav .bdg{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);
       </div>
       <div class="bar" id="spdBar" hidden><i></i></div>
       <div id="spdHist" style="margin-top:10px"></div>
+    </div>
+
+    <div class="h">Vouchers</div>
+    <div class="card flat" id="mVoucherCard">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn danger sm" id="mVDevClear" style="flex:1">CLEAR DEVICES</button>
+        <button class="btn danger sm" id="mVClearAll" style="flex:1">CLEAR ALL + CODES</button>
+      </div>
+      <div class="k" style="margin-bottom:6px">Claimed devices</div>
+      <div id="mVDevList"><div class="empty" style="padding:12px 0">loading…</div></div>
+      <div class="k" style="margin:14px 0 6px">Codes</div>
+      <div id="mVCodeList"><div class="empty" style="padding:12px 0">loading…</div></div>
     </div>
 
     <div class="h">Top sites, 6 h</div>
@@ -1003,11 +1007,19 @@ function drawUsage(bars, range, total, sinceTs) {
 
 /* ------------------------------------------------------- devices */
 let expanded = null;
+let lastDevices = [];
 async function refreshDevices() {
   let d;
   try { d = await api('/api/devices'); } catch { return; }
   const list = (d.devices || []).slice().sort((a, b) =>
     (b.online - a.online) || (b.riskscore - a.riskscore));
+  lastDevices = list;
+  const rBtn = $('#mDevRestore');
+  if (rBtn) {
+    const hn = d.hidden_count || 0;
+    rBtn.hidden = hn <= 0;
+    rBtn.textContent = `RESTORE ${hn} REMOVED`;
+  }
   $('#devCount').textContent = list.length;
   $('#devList').innerHTML = list.map((x) => {
     const name = x.last_hostname || 'unknown device';
@@ -1017,24 +1029,30 @@ async function refreshDevices() {
     const sub = [x.last_ip, x.vendor, (x.last_iface || '').toUpperCase()]
       .filter(Boolean).join(' · ');
     const tags = [
-      x.blocked ? '<span class="tag block">BLOCKED</span>' : '',
       x.softcut ? '<span class="tag warn">SOFT CUT</span>' : '',
       x.trusted ? '<span class="tag risk-lo">TRUSTED</span>' : '<span class="tag ' + risk[0] + '">' + risk[1] + '</span>',
       x.last_iface ? '<span class="tag iface">' + esc(x.last_iface.toUpperCase()) + '</span>' : '',
     ].join('');
     return `<div class="row dev ${expanded === x.mac ? 'expand' : ''}" data-mac="${esc(x.mac)}">
-      <div class="dot ${x.blocked ? 'blk' : (x.online ? 'on' : '')}"></div>
+      <div class="dot ${x.online ? 'on' : ''}"></div>
       <div class="main"><div class="t">${esc(name)}</div>
         <div class="s">${esc(sub)} · seen ${ago(x.last_seen)}</div></div>
       ${tags}
       <div class="actions">
         <button class="btn ghost" data-act="trust">${x.trusted ? 'UNTRUST' : 'TRUST'}</button>
         ${(S.feat.portal !== false) ? `<button class="btn ${x.softcut ? 'ghost' : 'warn'}" data-act="softcut">${x.softcut ? 'LIFT CUT' : 'SOFT CUT'}</button>` : ''}
-        ${(S.feat.vouchers !== false) ? `<button class="btn ${x.blocked ? 'ghost' : 'warn'}" data-act="block">${x.blocked ? 'LIFT BLOCK' : 'BLOCK'}</button>` : ''}
+        <button class="btn danger" data-act="remove">REMOVE</button>
       </div>
     </div>`;
   }).join('') || '<div class="empty">no devices seen yet</div>';
 }
+$('#mDevRestore')?.addEventListener('click', async () => {
+  try {
+    await api('/api/devices/restore', { method: 'POST' });
+    toast('removed devices restored');
+    refreshDevices();
+  } catch { toast('failed'); }
+});
 $('#devList')?.addEventListener('click', async (e) => {
   const row = e.target.closest('.row.dev');
   if (!row) return;
@@ -1047,15 +1065,16 @@ $('#devList')?.addEventListener('click', async (e) => {
   }
   e.stopPropagation();
   const act = actBtn.dataset.act;
-  if (act === 'block') {
+  if (act === 'remove') {
     armed(actBtn, 'TAP AGAIN', async () => {
-      const want = row.textContent.includes('BLOCKED');
+      const dev = lastDevices.find((x) => x.mac === mac);
       actBtn.innerHTML = '<span class="spin dark"></span>';
       try {
-        await api('/api/devices/' + mac + '/block',
-          { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ blocked: !want }) });
-        toast(want ? 'block lifted' : 'device blocked on router');
+        await api('/api/devices/' + mac,
+          { method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ extra_macs: (dev && dev.duplicate_macs) || [] }) });
+        toast('device removed');
+        expanded = null;
         refreshDevices();
       } catch { toast('failed'); }
     });
@@ -1127,7 +1146,68 @@ async function renderMore(st) {
   $('#siteList').innerHTML = doms.map((x) =>
     `<div class="mini"><span>${esc(x.domain)}</span><b>${x.hits}×</b></div>`).join('')
     || '<div class="empty">no DNS traffic captured yet</div>';
+  refreshMobileVouchers();
 }
+
+async function refreshMobileVouchers() {
+  const devBox = $('#mVDevList'), codeBox = $('#mVCodeList');
+  if (!devBox || !codeBox) return;
+  try {
+    const [vu, vl] = await Promise.all([api('/api/voucher/usage'), api('/api/vouchers')]);
+    const devs = (vu && vu.devices) || [];
+    devBox.innerHTML = devs.map((r) => `
+      <div class="mini">
+        <span><b>${esc(r.mac)}</b><br>${gb(r.used_mb)} / ${gb(r.quota_mb)} GB</span>
+        <button class="btn danger sm" data-mvdev="${esc(r.mac)}">Remove</button>
+      </div>`).join('') || '<div class="empty" style="padding:10px 0">no claimed devices</div>';
+    const codes = (vl && vl.vouchers) || [];
+    codeBox.innerHTML = codes.map((v) => `
+      <div class="mini">
+        <span><b>${esc(v.code)}</b> · ${gb(v.quota_mb)} GB (${esc(v.status)})</span>
+        <button class="btn danger sm" data-mvcode="${esc(v.code)}">Delete</button>
+      </div>`).join('') || '<div class="empty" style="padding:10px 0">no voucher codes</div>';
+  } catch {
+    devBox.innerHTML = '<div class="empty" style="padding:10px 0">vouchers unavailable</div>';
+    codeBox.innerHTML = '';
+  }
+}
+$('#mVoucherCard')?.addEventListener('click', async (e) => {
+  const db = e.target.closest('[data-mvdev]');
+  if (db) {
+    try {
+      await api('/api/voucher/devices/' + db.dataset.mvdev, { method: 'DELETE' });
+      toast('voucher device removed');
+      refreshMobileVouchers();
+    } catch { toast('failed'); }
+    return;
+  }
+  const cb = e.target.closest('[data-mvcode]');
+  if (cb) {
+    try {
+      await api('/api/vouchers/' + cb.dataset.mvcode, { method: 'DELETE' });
+      toast('voucher code deleted');
+      refreshMobileVouchers();
+    } catch { toast('failed'); }
+  }
+});
+$('#mVDevClear')?.addEventListener('click', () => {
+  armed($('#mVDevClear'), 'TAP AGAIN TO CLEAR', async () => {
+    try {
+      await api('/api/voucher/devices/clear', { method: 'POST' });
+      toast('all voucher devices cleared');
+      refreshMobileVouchers();
+    } catch { toast('failed'); }
+  });
+});
+$('#mVClearAll')?.addEventListener('click', () => {
+  armed($('#mVClearAll'), 'TAP AGAIN: DELETE ALL', async () => {
+    try {
+      await api('/api/vouchers/clear', { method: 'POST' });
+      toast('all voucher codes & devices cleared');
+      refreshMobileVouchers();
+    } catch { toast('failed'); }
+  });
+});
 
 /* speed test */
 $('#spdBtn').addEventListener('click', async () => {
