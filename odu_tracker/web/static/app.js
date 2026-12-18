@@ -1199,6 +1199,17 @@ if (_btnDevRestore) {
     } catch (err) { toast("Failed: " + err.message); }
   });
 }
+const _btnDevClearAll = $("#btnDevClearAll");
+if (_btnDevClearAll) {
+  _btnDevClearAll.addEventListener("click", () =>
+    armConfirm(_btnDevClearAll, "Tap again to remove ALL devices", "Remove all", async () => {
+      try {
+        await api("/api/devices/clear", {method: "POST"});
+        toast("All devices removed");
+        pollDevices();
+      } catch (err) { toast("Failed: " + err.message); }
+    }));
+}
 document.addEventListener("click", async e => {
   const b = e.target.closest('button[data-act="manage"],button[data-act="trust"],button[data-act="softcut"],button[data-act="remove"]');
   if (!b) return;

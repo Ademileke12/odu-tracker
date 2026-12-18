@@ -482,7 +482,10 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
   <!-- ------------------------------------------------ devices -->
   <section class="view" id="v-dev">
     <div class="h">Devices <span id="devCount" style="color:var(--ink)">0</span></div>
-    <button class="btn ghost sm" id="mDevRestore" hidden style="margin-bottom:10px">Restore removed</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn ghost sm" id="mDevRestore" hidden>Restore removed</button>
+      <button class="btn danger sm" id="mDevClearAll">REMOVE ALL</button>
+    </div>
     <div id="devList"><div class="empty">loading…</div></div>
     <p class="empty" style="padding:8px 0">Tap a device to trust, soft-cut (DNS portal redirect), or remove it from this list.</p>
   </section>
@@ -1072,6 +1075,16 @@ $('#mDevRestore')?.addEventListener('click', async () => {
     toast('removed devices restored');
     refreshDevices();
   } catch { toast('failed'); }
+});
+$('#mDevClearAll')?.addEventListener('click', () => {
+  armed($('#mDevClearAll'), 'TAP AGAIN: REMOVE ALL', async () => {
+    try {
+      await api('/api/devices/clear', { method: 'POST' });
+      toast('all devices removed');
+      expanded = null;
+      refreshDevices();
+    } catch { toast('failed'); }
+  });
 });
 $('#devList')?.addEventListener('click', async (e) => {
   const row = e.target.closest('.row.dev');

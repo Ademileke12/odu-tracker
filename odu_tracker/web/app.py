@@ -555,6 +555,15 @@ def create_app(cfg: Config, poller: Poller):
         n = store.clear_hidden_devices()
         return jsonify({"ok": True, "restored": n})
 
+    @app.post("/api/devices/clear")
+    @require_auth
+    def clear_all_devices():
+        n = store.hide_all_devices()
+        store.exec("INSERT INTO events(ts, kind, level, detail) VALUES(?,?,?,?)",
+                   (store.now(), "device_clear_all", "warning",
+                    f"removed all devices ({n})"))
+        return jsonify({"ok": True, "removed": n})
+
     @app.post("/api/devices/<mac>/trust")
     @require_auth
     def trust(mac, ):

@@ -303,6 +303,19 @@ def clear_hidden_devices() -> int:
     return len(prev)
 
 
+def hide_all_devices() -> int:
+    """Remove all currently known devices from display and DB (restorable)."""
+    rows = q("SELECT DISTINCT UPPER(mac) AS mac FROM devices")
+    macs = [r["mac"] for r in rows if r.get("mac")]
+    hidden = hidden_macs()
+    for m in macs:
+        hidden.add(m)
+    exec("DELETE FROM devices")
+    exec("DELETE FROM snapshots")
+    setting_set("hidden_devices", sorted(hidden))
+    return len(macs)
+
+
 def softcut_macs():
     """Return set of MACs currently under manual/timed/scheduled soft cut."""
     ts = now()
