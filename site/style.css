@@ -1267,3 +1267,250 @@ body.dark .price-band { --bg: #1c1c1e; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* ============================================================
+   SVG ICONS & ANIMATED "WHAT'S NEW" CSS FEATURE PREVIEWS
+   ============================================================ */
+.ico {
+  width: 22px;
+  height: 22px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.ico.fill { fill: currentColor; stroke: none; }
+.ico-sm { width: 16px; height: 16px; display: inline-block; vertical-align: -2px; }
+.dl-ico .ico { width: 22px; height: 22px; }
+
+/* Animated What's New cards */
+.wn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 34px;
+}
+@media (max-width: 980px) { .wn-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .wn-grid { grid-template-columns: 1fr; } }
+
+.wn-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+.wn-card-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+.wn-card-head .card-ico { width: 36px; height: 36px; border-radius: 10px; }
+.wn-card-head .card-ico .ico { width: 18px; height: 18px; }
+.wn-card-head h3 { margin: 0; font-size: 1.02rem; }
+
+/* Mini UI Stage */
+.wn-stage {
+  position: relative;
+  height: 148px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: linear-gradient(160deg, #0b0e14, #141923);
+  color: #f1f5f9;
+  padding: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-family: var(--mono);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+.wn-stage.light-stage {
+  background: linear-gradient(160deg, #f8fafc, #eef2f7);
+  color: #0f172a;
+}
+
+/* 1. Theme Morph + UI Revamp preview */
+.anim-theme {
+  animation: themeFlip 6s ease-in-out infinite;
+}
+@keyframes themeFlip {
+  0%, 42%   { background: #0d1017; color: #f1f5f9; border-color: rgba(255,255,255,.1); }
+  50%, 92%  { background: #f8fafc; color: #0f172a; border-color: #dbe2ea; }
+  100%      { background: #0d1017; color: #f1f5f9; border-color: rgba(255,255,255,.1); }
+}
+.at-top {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 9.5px; opacity: .8; margin-bottom: 10px;
+}
+.at-pill {
+  padding: 2px 7px; border-radius: 99px; font-weight: 700;
+  background: rgba(16,185,129,.18); color: #10b981;
+}
+.at-bars {
+  display: flex; align-items: flex-end; gap: 6px; height: 64px; padding-top: 8px;
+}
+.at-bars i {
+  flex: 1; border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+  animation: barWave 2.6s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.at-bars i:nth-child(1){ height: 48%; animation-delay: 0s; }
+.at-bars i:nth-child(2){ height: 78%; animation-delay: .15s; }
+.at-bars i:nth-child(3){ height: 60%; animation-delay: .3s; }
+.at-bars i:nth-child(4){ height: 95%; animation-delay: .45s; }
+.at-bars i:nth-child(5){ height: 70%; animation-delay: .6s; }
+.at-bars i:nth-child(6){ height: 85%; animation-delay: .75s; }
+.at-bars i:nth-child(7){ height: 55%; animation-delay: .9s; }
+@keyframes barWave {
+  0%, 100% { transform: scaleY(.82); opacity: .88; }
+  50%      { transform: scaleY(1); opacity: 1; }
+}
+
+/* 2. Device Nickname & Bedtime Schedule preview */
+.an-row {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px; padding: 10px 11px;
+}
+.an-ic {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: rgba(245,158,11,.18); color: #fbbf24;
+  display: grid; place-items: center; flex: none;
+}
+.an-name { position: relative; height: 17px; overflow: hidden; font-size: 12px; font-weight: 700; flex: 1; }
+.an-name span {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  animation: nickSwap 4.5s ease-in-out infinite;
+}
+.an-name span:nth-child(1) { color: #94a3b8; }
+.an-name span:nth-child(2) { color: #f8fafc; opacity: 0; animation-name: nickSwap2; }
+@keyframes nickSwap {
+  0%, 38%  { opacity: 1; transform: translateY(0); }
+  48%, 90% { opacity: 0; transform: translateY(-100%); }
+  100%     { opacity: 1; transform: translateY(0); }
+}
+@keyframes nickSwap2 {
+  0%, 38%  { opacity: 0; transform: translateY(100%); }
+  48%, 90% { opacity: 1; transform: translateY(0); }
+  100%     { opacity: 0; transform: translateY(100%); }
+}
+.an-tags { display: flex; gap: 6px; margin-top: 10px; font-size: 9.5px; }
+.an-tag {
+  padding: 3px 8px; border-radius: 99px; font-weight: 700;
+  background: rgba(249,115,22,.18); color: #fb923c;
+  animation: pulseSoft 2.4s ease-in-out infinite;
+}
+.an-tag.ok { background: rgba(16,185,129,.18); color: #34d399; animation-delay: .8s; }
+@keyframes pulseSoft { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+
+/* 3. Data Budget & Burn-Rate Forecast preview */
+.ab-head { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 8px; }
+.ab-head b { color: #fbbf24; }
+.ab-track {
+  height: 10px; border-radius: 99px; background: rgba(255,255,255,.1);
+  overflow: hidden; position: relative;
+}
+.ab-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #10b981, #f59e0b 65%, #f43f5e);
+  animation: budgetSweep 4.8s ease-in-out infinite;
+}
+@keyframes budgetSweep {
+  0%   { width: 28%; }
+  55%  { width: 82%; }
+  80%  { width: 82%; }
+  100% { width: 28%; }
+}
+.ab-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;
+}
+.ab-stats div {
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+  border-radius: 8px; padding: 6px 8px; font-size: 9px; color: #94a3b8;
+}
+.ab-stats b { display: block; color: #f8fafc; font-size: 11.5px; margin-top: 2px; }
+
+/* 4. Offline QR & WhatsApp Voucher Card preview */
+.aq-wrap { display: flex; align-items: center; gap: 12px; }
+.aq-qr {
+  position: relative; width: 64px; height: 64px; border-radius: 9px;
+  background: #ffffff; padding: 6px; flex: none; overflow: hidden;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+}
+.aq-qr i { background: #0f172a; border-radius: 1px; }
+.aq-qr i.w { background: transparent; }
+.aq-scan {
+  position: absolute; left: 0; right: 0; height: 3px;
+  background: #10b981; box-shadow: 0 0 8px #10b981;
+  animation: qrScan 2.6s ease-in-out infinite;
+}
+@keyframes qrScan {
+  0%, 100% { top: 4px; }
+  50%      { top: 56px; }
+}
+.aq-info { flex: 1; min-width: 0; }
+.aq-code { font-size: 12.5px; font-weight: 800; color: #fbbf24; letter-spacing: .8px; }
+.aq-meta { font-size: 9.5px; color: #94a3b8; margin-top: 4px; }
+.aq-rev {
+  display: inline-block; margin-top: 7px; font-size: 9.5px; font-weight: 700;
+  padding: 2px 8px; border-radius: 99px;
+  background: rgba(16,185,129,.2); color: #34d399;
+}
+
+/* 5. 5G Signal Placement Meter preview */
+.as-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.as-dbm { font-size: 18px; font-weight: 800; color: #10b981; }
+.as-badge { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(16,185,129,.2); color: #34d399; }
+.as-bar {
+  position: relative; height: 14px; border-radius: 99px;
+  background: rgba(255,255,255,.09); overflow: visible;
+}
+.as-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #f43f5e, #f59e0b 45%, #10b981 85%);
+  animation: sigHunt 3.8s ease-in-out infinite;
+}
+.as-peak {
+  position: absolute; top: -4px; left: 82%; width: 3px; height: 22px;
+  border-radius: 3px; background: #ffffff; box-shadow: 0 0 8px #ffffff;
+}
+@keyframes sigHunt {
+  0%   { width: 42%; }
+  45%  { width: 82%; }
+  70%  { width: 68%; }
+  100% { width: 42%; }
+}
+.as-sub { display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; margin-top: 12px; }
+
+/* 6. PC In-App Auto-Updater preview */
+.au-box {
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px; padding: 11px 12px;
+}
+.au-top { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 8px; }
+.au-top b { color: #fbbf24; }
+.au-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+.au-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  animation: updProg 4s cubic-bezier(.3,.7,.2,1) infinite;
+}
+@keyframes updProg {
+  0%   { width: 6%; }
+  75%  { width: 100%; }
+  92%  { width: 100%; }
+  100% { width: 6%; }
+}
+.au-note { font-size: 9.5px; color: #34d399; margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-theme, .at-bars i, .an-name span, .an-tag, .ab-fill, .aq-scan, .as-fill, .au-fill {
+    animation: none !important;
+  }
+}

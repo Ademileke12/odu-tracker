@@ -14,6 +14,31 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- ================================================== vector icon sprite -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-4.5L7 20"/></symbol>
+  <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/></symbol>
+  <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M4 16a8.5 8.5 0 1 1 16 0"/><path d="M12 16l4.5-5.5"/><circle cx="12" cy="16" r="1.5"/></symbol>
+  <symbol id="ic-devices" viewBox="0 0 24 24"><rect x="2.5" y="5" width="13.5" height="9.5" rx="2"/><path d="M6.5 18.5h6M9.5 14.5v4"/><rect x="17.5" y="9" width="4" height="9.5" rx="1.4"/></symbol>
+  <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M12 8.5v4"/><circle cx="12" cy="15.5" r=".7" fill="currentColor"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+  <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18-3-3.4-3-14.6 0-18z"/></symbol>
+  <symbol id="ic-signal" viewBox="0 0 24 24"><path d="M4 19h2v-4H4zm5 0h2v-8H9zm5 0h2v-12h-2zm5 0h2V3h-2z"/></symbol>
+  <symbol id="ic-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+  <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></symbol>
+  <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M4 11V5a1 1 0 0 1 1-1h6l8.5 8.5a2 2 0 0 1 0 2.8l-4.2 4.2a2 2 0 0 1-2.8 0L4 11z"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="ic-trending" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7-8"/><path d="M15 7h5v5"/></symbol>
+  <symbol id="ic-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M19 19h2v2"/></symbol>
+  <symbol id="ic-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.5 18.5a9 9 0 0 1 0-13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L21 15"/><path d="M21 20v-5h-5"/></symbol>
+  <symbol id="ic-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M15 12.5h6"/><circle cx="17" cy="12.5" r=".9" fill="currentColor"/><path d="M5 6l10-2.5L17 6"/></symbol>
+  <symbol id="ic-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 6.5v11" stroke-dasharray="2 2.4"/></symbol>
+  <symbol id="ic-win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.4l7.6-1.1v7.2H3V5.4zm8.5-1.2L21 3v8.5h-9.5V4.2zM3 12.5h7.6v7.2L3 18.6v-6.1zm8.5 0H21V21l-9.5-1.2v-7.3z"/></symbol>
+  <symbol id="ic-linux" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9l3.5 3L7 15M12.5 15h4.5"/></symbol>
+  <symbol id="ic-mac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.6 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.8.7 1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.4-.1 0-2.5-1-2.5-3.5zM14.5 6.3c.6-.7 1-1.7.9-2.8-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.1z"/></symbol>
+  <symbol id="ic-android" viewBox="0 0 24 24"><path d="M5 14a7 7 0 0 1 14 0v2H5v-2z"/><path d="M8.5 8L6.8 5.2M15.5 8l1.7-2.8"/><circle cx="9.5" cy="12" r=".9" fill="currentColor"/><circle cx="14.5" cy="12" r=".9" fill="currentColor"/></symbol>
+  <symbol id="ic-chrome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.2M8.9 13.7L4.8 6.8M15 13.8l-4.2 7"/></symbol>
+</svg>
 <div class="turbo-flash" id="turbo" aria-hidden="true"><span>BOOST ENGAGED</span></div>
 
 <!-- ================================================== top bar -->
@@ -190,7 +215,7 @@
     <h2 class="reveal">The full cockpit</h2>
     <div class="cards">
       <article class="card reveal">
-        <div class="card-ico">IMG</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-image"/></svg></div>
         <h3>Shareable report card</h3>
         <p>One tap on <b>Report</b> turns the month into an image you can post:
            usage total and plan meter, daily bars, devices seen, top device and
@@ -198,42 +223,42 @@
            site link on it. Six themes, a 4:5 feed post or a 9:16 story.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">%</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-chart"/></svg></div>
         <h3>Usage telemetry</h3>
         <p>Month total, downlink/uplink split, today, hourly charts and a plan meter, straight from the router's own counters.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">↓↑</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-gauge"/></svg></div>
         <h3>Speed tests</h3>
         <p>On-demand down/up/ping runs with history and averages. Size-selectable so a test never burns your data plan.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">MAC</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-devices"/></svg></div>
         <h3>Device radar</h3>
-        <p>Every phone, laptop and IoT gadget on your ODU: name, IP, MAC, vendor, Wi-Fi/LAN and online state, live.</p>
+        <p>Every phone, laptop and IoT gadget on your ODU: custom nickname, icon, IP, MAC, vendor, Wi-Fi/LAN and online state, live.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">!</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-shield"/></svg></div>
         <h3>Threat scores</h3>
         <p>New-device alerts plus a risk engine: unknown vendors, randomized MACs, suspicious hostnames, scored low/medium/high.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">✕</div>
-        <h3>One-click block</h3>
-        <p>Block or unblock any device with one click, pushed straight to the router's MAC filter. No admin panel detour.</p>
+        <div class="card-ico"><svg class="ico"><use href="#ic-pause"/></svg></div>
+        <h3>Timed soft cut &amp; schedules</h3>
+        <p>Pause any device for 30m, 1h, 2h, until morning, or set nightly bedtime schedules via the local DNS portal.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">DNS</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-globe"/></svg></div>
         <h3>Site timelines</h3>
         <p>Optional local DNS logging proxy builds per-device website timelines, plus the router's URL block list.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">BAT</div>
-        <h3>Battery &amp; signal</h3>
-        <p>Internal battery, RSRP/signal bars, network mode (5G NSA…) and ODU health, uptime, CPU, firmware.</p>
+        <div class="card-ico"><svg class="ico"><use href="#ic-signal"/></svg></div>
+        <h3>Signal &amp; outage monitor</h3>
+        <p>Live 5G/4G RSRP alignment meter with Peak Hold, 24h signal chart, battery health, and automatic ISP outage logs.</p>
       </article>
       <article class="card reveal">
-        <div class="card-ico">SQL</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-db"/></svg></div>
         <h3>Local save file</h3>
         <p>Events, alerts and usage history in a local SQLite DB. Your router password never leaves the machine.</p>
       </article>
@@ -252,42 +277,104 @@
       <b>1-click in-app PC updates</b>.
     </p>
 
-    <div class="cards">
-      <article class="card reveal">
-        <div class="card-ico">📡</div>
-        <div class="wn-tag">NEW</div>
-        <h3>Airtel ODU support</h3>
-        <p>The engine now speaks Airtel's firmware as well as the MTN ODU's.
-           It negotiates the login on its own, so there is no platform to
-           pick and no setting to change: plug in, sign in with the admin
-           password, and the dashboard fills in.</p>
+    <div class="wn-grid">
+      <article class="card wn-card reveal">
+        <div class="wn-stage anim-theme" aria-hidden="true">
+          <div class="at-top"><span>OBSIDIAN · LUMINA</span><span class="at-pill">LIVE 5G</span></div>
+          <div class="at-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-sparkles"/></svg></div>
+          <h3>Obsidian &amp; Lumina UI Revamp</h3>
+        </div>
+        <p>Rebuilt desktop and mobile interfaces with a sleek <b>Obsidian Signal</b> dark theme, crisp <b>Lumina Studio</b> light theme, and unified button spacing across every screen.</p>
       </article>
-      <article class="card reveal">
-        <div class="card-ico">⤓</div>
-        <div class="wn-tag">NEW</div>
-        <h3>One installer, both routers</h3>
-        <p>There is no separate Airtel build to hunt for. The buttons are
-           labelled <b>Airtel</b>, but the file your browser saves is still
-           <b>ODU Tracker</b>, and the app works out which ODU you have on
-           first launch. Nothing extra to configure.</p>
+
+      <article class="card wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="an-row">
+            <div class="an-ic"><svg class="ico ico-sm"><use href="#ic-devices"/></svg></div>
+            <div class="an-name"><span>android-8f3c2a</span><span>Living Room TV</span></div>
+          </div>
+          <div class="an-tags">
+            <span class="an-tag">SCHED 22:00–06:00</span>
+            <span class="an-tag ok">PAUSE 1H</span>
+          </div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-tag"/></svg></div>
+          <h3>Nicknames &amp; Bedtime Schedules</h3>
+        </div>
+        <p>Rename cryptic hostnames with friendly labels &amp; category icons, deduplicate repeated MACs, pause any device on a timer, or set automatic nightly Soft Cut schedules.</p>
       </article>
-      <article class="card reveal">
-        <div class="card-ico">🔍</div>
-        <div class="wn-tag">NEW</div>
-        <h3>Features appear only where the router has them</h3>
-        <p>At sign-in the app asks the router which commands it actually
-           answers and hides the rest. On Airtel that means vouchers, the SIM
-           data cap, the MAC gate and the captive portal stay hidden, while
-           usage, devices, alerts and speed tests run as usual - no buttons
-           that would do nothing.</p>
+
+      <article class="card wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="ab-head"><span>MONTHLY BUDGET</span><b>164 / 200 GB</b></div>
+          <div class="ab-track"><div class="ab-fill"></div></div>
+          <div class="ab-stats">
+            <div>DAILY PACE<b>8.4 GB/d</b></div>
+            <div>DAYS LEFT<b>4.3 days</b></div>
+          </div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-trending"/></svg></div>
+          <h3>Budget Alerts &amp; Burn-Rate</h3>
+        </div>
+        <p>Set your monthly GB cap, billing reset day, and daily spike limit. Get automatic alerts at <b>50% / 75% / 90%</b> plus live days-remaining projections on the Dashboard.</p>
       </article>
-      <article class="card reveal">
-        <div class="card-ico">✓</div>
-        <div class="wn-tag">NEW</div>
-        <h3>Still everything you had</h3>
-        <p>The ₦2,500 lifetime unlock, the 24-hour trial, the monthly report
-           card, FibreX support and the guest Wi-Fi gate are all unchanged -
-           this release is the same app on one more router.</p>
+
+      <article class="card wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="aq-wrap">
+            <div class="aq-qr">
+              <i></i><i></i><i class="w"></i><i></i><i></i>
+              <i></i><i class="w"></i><i></i><i class="w"></i><i></i>
+              <i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+              <i></i><i class="w"></i><i class="w"></i><i></i><i></i>
+              <i></i><i></i><i class="w"></i><i></i><i></i>
+              <span class="aq-scan"></span>
+            </div>
+            <div class="aq-info">
+              <div class="aq-code">tRt4r49ybdj</div>
+              <div class="aq-meta">20 GB · 30 days · QR ready</div>
+              <span class="aq-rev">₦4,000 · WhatsApp</span>
+            </div>
+          </div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-qr"/></svg></div>
+          <h3>QR Vouchers &amp; ₦ Revenue</h3>
+        </div>
+        <p>Generate codes with plan presets, <b>100% offline QR cards</b> that pre-fill the portal, 1-click WhatsApp share, ₦ sales tracking, and one-by-one or bulk clearing.</p>
+      </article>
+
+      <article class="card wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="as-top"><span class="as-dbm">-74 dBm</span><span class="as-badge">EXCELLENT · 5G SA</span></div>
+          <div class="as-bar"><div class="as-fill"></div><span class="as-peak"></span></div>
+          <div class="as-sub"><span>PEAK: -72 dBm</span><span>UPTIME 24H: 99.9%</span></div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-radio"/></svg></div>
+          <h3>5G Signal Meter &amp; Outage Log</h3>
+        </div>
+        <p>Find the strongest tower angle with a live <b>RSRP Alignment Meter</b>, Peak Hold marker, 2-second fast-align mode, 24h signal graph, and automatic ISP outage logging.</p>
+      </article>
+
+      <article class="card wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="au-box">
+            <div class="au-top"><span>ODU-Tracker v2.1.0</span><b>UPDATING…</b></div>
+            <div class="au-track"><div class="au-fill"></div></div>
+            <div class="au-note">✓ Silent in-app PC upgrade ready</div>
+          </div>
+        </div>
+        <div class="wn-card-head">
+          <div class="card-ico"><svg class="ico"><use href="#ic-refresh"/></svg></div>
+          <h3>1-Click PC In-App Updates</h3>
+        </div>
+        <p>Desktop users on Windows, macOS, and Linux can now check for updates and install new releases directly inside the app with a live progress bar — no browser hunting.</p>
       </article>
     </div>
 
@@ -376,20 +463,20 @@
 
     <div class="cards">
       <article class="card reveal">
-        <div class="card-ico">₦</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-wallet"/></svg></div>
         <div class="wn-tag">ONE-TIME</div>
         <h3>The whole tracker</h3>
-        <p>Usage charts, device radar with block / soft-cut / trust, threat
-           alerts, on-demand speed tests, the guest Wi-Fi gate - Windows,
+        <p>Usage charts, device radar with nicknames / soft-cut / schedules / trust, threat
+           alerts, on-demand speed tests, 5G signal meter, the guest Wi-Fi gate - Windows,
            Linux, macOS, Android and Chromebook. Bound to <b>one device</b>;
            your code re-activates it after a reinstall.</p>
         <b class="price">₦2,500</b>
       </article>
       <article class="card reveal">
-        <div class="card-ico">🎟</div>
+        <div class="card-ico"><svg class="ico"><use href="#ic-ticket"/></svg></div>
         <div class="wn-tag">INCLUDED</div>
         <h3>Vouchers tab</h3>
-        <p>Guest data codes, the shared SIM pool, per-code quotas and the
+        <p>Guest data codes, offline QR &amp; WhatsApp cards, ₦ revenue tracking, shared SIM pool and the
            claim portal - <b>included</b> in the ₦2,500 from v1.5.0. No
            separate purchase, no second unlock code.</p>
         <b class="price">included</b>
@@ -414,7 +501,7 @@
 
     <div class="dl-grid">
       <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico">WIN</span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
@@ -426,7 +513,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico">LNX</span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint · Chromebook</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint · Chromebook</small></div></header>
         <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
@@ -436,7 +523,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico">MAC</span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
@@ -447,7 +534,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico">AND</span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
@@ -471,7 +558,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico">CBK</span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
         <p class="dl-file">YOU GET <b>APK or .deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
@@ -512,7 +599,7 @@
 
     <div class="dl-grid">
       <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico">WIN</span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
@@ -524,7 +611,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico">LNX</span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
         <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
@@ -534,7 +621,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico">MAC</span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
@@ -544,7 +631,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico">AND</span><div><h3>Android</h3><small>7.0+ · phone & tablet</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone & tablet</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
@@ -554,7 +641,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico">CBK</span><div><h3>Chromebook</h3><small>Chrome OS · two ways</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways</small></div></header>
         <p class="dl-file">YOU GET <b>APK or .deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
@@ -603,7 +690,7 @@
 
     <div class="dl-grid">
       <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico">WIN</span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
@@ -615,7 +702,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico">LNX</span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
         <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
@@ -625,7 +712,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico">MAC</span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
+        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
@@ -635,7 +722,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico">AND</span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
         <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
@@ -645,7 +732,7 @@
       </article>
 
       <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico">CBK</span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
+        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
         <p class="dl-file">YOU GET <b>APK or .deb</b></p>
         <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
            href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
