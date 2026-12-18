@@ -970,7 +970,7 @@ function loadTab(tab) {
   if (tab === "speed") { pollSpeed(); pollAlertBadge(); }
   if (tab === "signal") pollSignal();
   if (tab === "alerts") pollAlerts();
-  if (tab === "settings") { pollDnscfg(); renderResetNote(); loadBudgetForm(); }
+  if (tab === "settings") { pollDnscfg(); renderResetNote(); loadBudgetForm(); checkSettingsUpdate(false); }
 }
 
 /* ---------------------------------------------------------------- timers */

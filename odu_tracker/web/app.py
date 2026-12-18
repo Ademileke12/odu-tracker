@@ -1838,8 +1838,23 @@ def create_app(cfg: Config, poller: Poller):
                     subprocess.Popen(["open", dest], close_fds=True)
                     msg = "DMG opened — drag ODU Tracker into Applications to finish."
                 else:
-                    subprocess.Popen(["xdg-open", dest], close_fds=True)
-                    msg = f"Installer opened ({dest}) — confirm in Software Installer to finish."
+                    import shutil
+                    if shutil.which("pkexec") and shutil.which("dpkg"):
+                        with _upd_lock:
+                            _upd["message"] = "Enter your Linux password in the system prompt to install…"
+                        cmd = (["pkexec", "apt-get", "install", "-y", dest]
+                               if shutil.which("apt-get")
+                               else ["pkexec", "dpkg", "-i", dest])
+                        res = subprocess.run(cmd, capture_output=True, text=True)
+                        if res.returncode != 0:
+                            err_txt = (res.stderr or res.stdout or "").strip()[:160]
+                            raise RuntimeError(err_txt or f"Installer exited with code {res.returncode}")
+                        if shutil.which("odu-tracker"):
+                            subprocess.Popen(["odu-tracker"], start_new_session=True, close_fds=True)
+                        msg = "Updated! ODU Tracker has been installed — restart the app if it didn't relaunch."
+                    else:
+                        subprocess.Popen(["xdg-open", dest], close_fds=True)
+                        msg = f"Downloaded to {dest} — run `sudo dpkg -i {dest}` to finish installing."
                 with _upd_lock:
                     _upd.update(state="done", progress=100, message=msg)
             except Exception as exc:
