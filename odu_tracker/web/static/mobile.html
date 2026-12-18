@@ -464,6 +464,13 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
       </svg>
     </div>
 
+    <div class="card flat" id="mBudgetCard">
+      <div class="k">Budget &amp; burn-rate forecast</div>
+      <div class="mini"><span>Daily pace</span><b id="mbPace">…</b></div>
+      <div class="mini"><span>Projected cycle</span><b id="mbProj">…</b></div>
+      <div class="mini"><span>Days left at pace</span><b id="mbLeft">…</b></div>
+    </div>
+
     <div class="card flat" id="wanCard">
       <div class="k">Router</div>
       <div class="mini"><span>WAN uptime</span><b id="uptime">…</b></div>
@@ -502,8 +509,18 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
       <div id="spdHist" style="margin-top:10px"></div>
     </div>
 
+    <div class="h">Signal &amp; outages</div>
+    <div class="card flat" id="mSigCard">
+      <div class="mini"><span>Live RSRP</span><b id="mSigRsrp">…</b></div>
+      <div class="mini"><span>Peak hold</span><b id="mSigPeak">…</b></div>
+      <div class="mini"><span>24h uptime</span><b id="mSigUp">100%</b></div>
+      <div class="mini"><span>Recorded drops</span><b id="mSigDrops">0</b></div>
+      <p id="mSigTip" style="font-size:11.5px;color:var(--faint);margin-top:8px;line-height:1.45"></p>
+    </div>
+
     <div class="h">Vouchers</div>
     <div class="card flat" id="mVoucherCard">
+      <div class="mini" style="margin-bottom:10px"><span>Voucher revenue (month)</span><b id="mVRev">₦0</b></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <button class="btn danger sm" id="mVDevClear" style="flex:1">CLEAR DEVICES</button>
         <button class="btn danger sm" id="mVClearAll" style="flex:1">CLEAR ALL + CODES</button>
@@ -1020,9 +1037,10 @@ async function refreshDevices() {
     rBtn.hidden = hn <= 0;
     rBtn.textContent = `RESTORE ${hn} REMOVED`;
   }
+  const mCat = { phone: '📱 ', laptop: '💻 ', tv: '📺 ', tablet: '📲 ', console: '🎮 ', iot: '🔌 ' };
   $('#devCount').textContent = list.length;
   $('#devList').innerHTML = list.map((x) => {
-    const name = x.last_hostname || 'unknown device';
+    const name = (mCat[x.category] || '') + (x.nickname || x.display_name || x.last_hostname || 'unknown device');
     const risk = x.riskscore >= 70 ? ['risk-hi', 'HIGH ' + x.riskscore]
       : x.riskscore >= 40 ? ['risk-md', 'RISK ' + x.riskscore]
       : ['risk-lo', 'OK ' + (x.riskscore || 0)];
@@ -1030,6 +1048,7 @@ async function refreshDevices() {
       .filter(Boolean).join(' · ');
     const tags = [
       x.softcut ? '<span class="tag warn">SOFT CUT</span>' : '',
+      (x.schedule && x.schedule.enabled) ? `<span class="tag iface">SCHED ${esc(x.schedule.start)}–${esc(x.schedule.end)}</span>` : '',
       x.trusted ? '<span class="tag risk-lo">TRUSTED</span>' : '<span class="tag ' + risk[0] + '">' + risk[1] + '</span>',
       x.last_iface ? '<span class="tag iface">' + esc(x.last_iface.toUpperCase()) + '</span>' : '',
     ].join('');
@@ -1039,8 +1058,9 @@ async function refreshDevices() {
         <div class="s">${esc(sub)} · seen ${ago(x.last_seen)}</div></div>
       ${tags}
       <div class="actions">
+        <button class="btn ghost" data-act="rename">RENAME</button>
         <button class="btn ghost" data-act="trust">${x.trusted ? 'UNTRUST' : 'TRUST'}</button>
-        ${(S.feat.portal !== false) ? `<button class="btn ${x.softcut ? 'ghost' : 'warn'}" data-act="softcut">${x.softcut ? 'LIFT CUT' : 'SOFT CUT'}</button>` : ''}
+        ${(S.feat.portal !== false) ? `<button class="btn ${x.softcut ? 'ghost' : 'warn'}" data-act="softcut">${x.softcut ? 'LIFT CUT' : 'PAUSE 1H'}</button>` : ''}
         <button class="btn danger" data-act="remove">REMOVE</button>
       </div>
     </div>`;
@@ -1065,7 +1085,18 @@ $('#devList')?.addEventListener('click', async (e) => {
   }
   e.stopPropagation();
   const act = actBtn.dataset.act;
-  if (act === 'remove') {
+  if (act === 'rename') {
+    const dev = lastDevices.find((x) => x.mac === mac) || {};
+    const nn = window.prompt('Device nickname (leave blank to clear):', dev.nickname || dev.last_hostname || '');
+    if (nn === null) return;
+    try {
+      await api('/api/devices/' + mac + '/profile',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nickname: nn.trim(), category: dev.category || '' }) });
+      toast('nickname saved');
+      refreshDevices();
+    } catch { toast('failed'); }
+  } else if (act === 'remove') {
     armed(actBtn, 'TAP AGAIN', async () => {
       const dev = lastDevices.find((x) => x.mac === mac);
       actBtn.innerHTML = '<span class="spin dark"></span>';
@@ -1085,8 +1116,8 @@ $('#devList')?.addEventListener('click', async (e) => {
       try {
         await api('/api/devices/' + mac + '/softcut',
           { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ softcut: !want }) });
-        toast(want ? 'soft cut lifted' : 'device DNS hijacked');
+            body: JSON.stringify({ softcut: !want, duration_min: !want ? 60 : null }) });
+        toast(want ? 'soft cut lifted' : 'device paused for 1 hour');
         refreshDevices();
       } catch { toast('failed'); }
     });
@@ -1135,7 +1166,22 @@ async function renderMore(st) {
     const w = st.wan || {};
     $('#mRoute').textContent = w.lan_ip || $('#routerIpHint').textContent;
     $('#mWan').textContent = w.wan_ip || '…';
+    if (st.budget) {
+      const b = st.budget;
+      if ($('#mbPace')) $('#mbPace').textContent = (b.daily_avg_gb || 0).toFixed(1) + ' GB/day';
+      if ($('#mbProj')) $('#mbProj').textContent = (b.projected_gb || 0).toFixed(1) + ' GB';
+      if ($('#mbLeft')) $('#mbLeft').textContent = b.days_left_pace != null ? (b.days_left_pace + ' days') : '—';
+    }
   } catch { return; }
+  try {
+    const sig = await api('/api/signal?hours=24');
+    const c = sig.current || {};
+    if ($('#mSigRsrp')) $('#mSigRsrp').textContent = c.rsrp != null ? (c.rsrp + ' dBm (' + c.quality + ')') : '—';
+    if ($('#mSigPeak')) $('#mSigPeak').textContent = sig.peak_rsrp != null ? (sig.peak_rsrp + ' dBm') : '—';
+    if ($('#mSigUp')) $('#mSigUp').textContent = (sig.uptime_24h ?? 100).toFixed(2) + '%';
+    if ($('#mSigDrops')) $('#mSigDrops').textContent = String((sig.outages || []).length);
+    if ($('#mSigTip')) $('#mSigTip').textContent = c.tip || '';
+  } catch { /* ignore */ }
   let m;
   try { m = await api('/api/meta'); } catch { return; }
   $('#mVer').textContent = m.version ? 'v' + m.version : '…';
@@ -1154,6 +1200,11 @@ async function refreshMobileVouchers() {
   if (!devBox || !codeBox) return;
   try {
     const [vu, vl] = await Promise.all([api('/api/voucher/usage'), api('/api/vouchers')]);
+    if ($('#mVRev') && vl && vl.revenue) {
+      $('#mVRev').textContent = '₦' + Number(vl.revenue.month_ngn || 0).toLocaleString() +
+        ' (today ₦' + Number(vl.revenue.today_ngn || 0).toLocaleString() + ')';
+    }
+    const pUrl = (vl && vl.portal_url) || '';
     const devs = (vu && vu.devices) || [];
     devBox.innerHTML = devs.map((r) => `
       <div class="mini">
@@ -1161,11 +1212,16 @@ async function refreshMobileVouchers() {
         <button class="btn danger sm" data-mvdev="${esc(r.mac)}">Remove</button>
       </div>`).join('') || '<div class="empty" style="padding:10px 0">no claimed devices</div>';
     const codes = (vl && vl.vouchers) || [];
-    codeBox.innerHTML = codes.map((v) => `
-      <div class="mini">
+    codeBox.innerHTML = codes.map((v) => {
+      const waMsg = encodeURIComponent(`📶 ODU Wi-Fi Voucher\nCode: ${v.code}\nData: ${gb(v.quota_mb)} GB` + (pUrl ? `\nLink: ${pUrl}?code=${v.code}` : ''));
+      return `<div class="mini">
         <span><b>${esc(v.code)}</b> · ${gb(v.quota_mb)} GB (${esc(v.status)})</span>
-        <button class="btn danger sm" data-mvcode="${esc(v.code)}">Delete</button>
-      </div>`).join('') || '<div class="empty" style="padding:10px 0">no voucher codes</div>';
+        <span style="display:inline-flex;gap:6px">
+          <a class="btn ghost sm" href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener" style="text-decoration:none">Share</a>
+          <button class="btn danger sm" data-mvcode="${esc(v.code)}">Delete</button>
+        </span>
+      </div>`;
+    }).join('') || '<div class="empty" style="padding:10px 0">no voucher codes</div>';
   } catch {
     devBox.innerHTML = '<div class="empty" style="padding:10px 0">vouchers unavailable</div>';
     codeBox.innerHTML = '';

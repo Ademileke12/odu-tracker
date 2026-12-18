@@ -429,6 +429,11 @@ def create_app(cfg: Config, poller: Poller):
             "usage": usage_now,
             "day_usage": day_used,
             "since_reset": since_reset,
+            "budget": store.compute_budget_forecast(
+                used_gb=(usage_now or {}).get("used"),
+                day_used_gb=day_used,
+                router_plan_gb=(usage_now or {}).get("total"),
+            ),
             "rates": {"current": poller.current_rate,
                       "avg_hour": poller.avg_rate(3600),
                       "avg_10m": poller.avg_rate(600)},
@@ -455,6 +460,18 @@ def create_app(cfg: Config, poller: Poller):
             item["age_days"] = round((now_ts - (item.get("first_seen") or now_ts)) / 86400.0, 1)
             item["riskreasons"] = json.loads(item.get("riskreasons") or "[]")
             item["duplicate_macs"] = []
+            item["nickname"] = (item.get("nickname") or "").strip()
+            item["category"] = (item.get("category") or "").strip()
+            item["display_name"] = item["nickname"] or item.get("last_hostname") or "unknown"
+            # auto-clear expired timed pause in view
+            su = item.get("softcut_until")
+            if item.get("softcut") and su and int(su) <= now_ts:
+                store.set_softcut(mac, False)
+                item["softcut"] = 0
+                item["softcut_until"] = None
+            sched = store.parse_schedule(item.get("schedule"))
+            item["schedule"] = sched
+            item["schedule_active"] = store.is_schedule_active(sched, now_ts)
             prev = seen_mac.get(mac)
             if prev is None:
                 seen_mac[mac] = item
@@ -551,32 +568,165 @@ def create_app(cfg: Config, poller: Poller):
                    (store.now(), m, "trust_change", "info", "trusted=" + state))
         return jsonify({"ok": True})
 
+    @app.post("/api/devices/<mac>/profile")
+    @require_auth
+    def device_profile(mac):
+        m = normalize_mac(mac)
+        if not m:
+            return jsonify({"error": "bad mac"}), 400
+        body = request.json or {}
+        nick = str(body.get("nickname") or "").strip()[:48]
+        cat = str(body.get("category") or "").strip().lower()[:20]
+        store.set_device_profile(m, nickname=nick, category=cat)
+        return jsonify({"ok": True, "mac": m, "nickname": nick, "category": cat})
+
+    @app.post("/api/devices/<mac>/schedule")
+    @require_auth
+    def device_schedule(mac):
+        m = normalize_mac(mac)
+        if not m:
+            return jsonify({"error": "bad mac"}), 400
+        body = request.json or {}
+        sched = store.parse_schedule({
+            "enabled": bool(body.get("enabled")),
+            "start": body.get("start") or "22:00",
+            "end": body.get("end") or "06:00",
+        })
+        store.set_device_schedule(m, sched)
+        voucher.invalidate_softcut_cache()
+        store.exec("INSERT INTO events(ts, mac, kind, level, detail) VALUES(?,?,?,?,?)",
+                   (store.now(), m, "schedule_change", "info",
+                    f"schedule={'ON ' + sched['start'] + '-' + sched['end'] if sched['enabled'] else 'OFF'}"))
+        return jsonify({"ok": True, "mac": m, "schedule": sched,
+                        "schedule_active": store.is_schedule_active(sched)})
+
     @app.post("/api/devices/<mac>/softcut")
     @require_auth
     def softcut(mac):
-        """Manually soft cut (DNS hijack) a device, even if it has a valid voucher.
+        """Manually soft cut (DNS hijack) a device, optionally for a timed duration.
         
         Soft cut keeps the device on WiFi but redirects all DNS to the portal.
-        This is useful for admin control without kicking devices off completely.
         """
         m = normalize_mac(mac)
         if not m:
             return jsonify({"error": "bad mac"}), 400
-        want = bool((request.json or {}).get("softcut", True))
+        body = request.json or {}
+        want = bool(body.get("softcut", True))
         if not _feat("portal"):
             return _no_feat("soft cut (captive portal)")
-        store.set_softcut(m, want)
+        until_ts = None
+        dur_label = ""
+        if want and body.get("duration_min"):
+            dval = body.get("duration_min")
+            if str(dval).lower() == "morning":
+                import datetime as _dt
+                now_dt = _dt.datetime.now()
+                target = now_dt.replace(hour=6, minute=0, second=0, microsecond=0)
+                if target <= now_dt:
+                    target += _dt.timedelta(days=1)
+                until_ts = int(target.timestamp())
+                dur_label = " until 06:00"
+            else:
+                try:
+                    mins = max(1, min(10080, int(dval)))
+                    until_ts = store.now() + mins * 60
+                    dur_label = f" for {mins}m"
+                except (TypeError, ValueError):
+                    until_ts = None
+        store.set_softcut(m, want, until_ts=until_ts)
         voucher.invalidate_softcut_cache()  # apply immediately to DNS proxy
-        state = "yes" if want else "no"
+        state = ("yes" + dur_label) if want else "no"
         store.exec("INSERT INTO events(ts, mac, kind, level, detail) VALUES(?,?,?,?,?)",
-                   (store.now(), m, "softcut_change", "warning", 
+                   (store.now(), m, "softcut_change", "warning",
                     f"manual soft cut={state} (DNS hijack)"))
         store.add_alert(
             "warning" if want else "info",
-            f"Device soft cut {'ON' if want else 'OFF'}",
-            f"{m} {'redirected to portal' if want else 'restored to normal DNS'}"
+            f"Device soft cut {'ON' + dur_label if want else 'OFF'}",
+            f"{m} {'redirected to portal' + dur_label if want else 'restored to normal DNS'}"
         )
-        return jsonify({"ok": True, "softcut": want, "mac": m})
+        return jsonify({"ok": True, "softcut": want, "softcut_until": until_ts, "mac": m})
+
+    # ----------------------------------------------- data budget & signal
+    @app.get("/api/budget")
+    @require_auth
+    def budget_get():
+        usage_now = store.current_usage() or {}
+        ds = store.day_start()
+        drows = store.q("SELECT used, unit FROM usage_samples WHERE ts>=? ORDER BY ts", (ds,))
+        day_gb = 0.0
+        if len(drows) >= 2 and drows[-1]["unit"] == drows[0]["unit"]:
+            day_gb = max(0.0, float(drows[-1]["used"] or 0) - float(drows[0]["used"] or 0))
+        return jsonify(store.compute_budget_forecast(
+            used_gb=usage_now.get("used"),
+            day_used_gb=day_gb,
+            router_plan_gb=usage_now.get("total"),
+        ))
+
+    @app.post("/api/budget")
+    @require_auth
+    def budget_set():
+        body = request.json or {}
+        try:
+            store.set_budget_config(body)
+        except (TypeError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        return budget_get()
+
+    @app.get("/api/signal")
+    @require_auth
+    def signal_get():
+        hours = max(1, min(168, int(request.args.get("hours", 24))))
+        raw = store.q("SELECT body FROM raw_cache WHERE name='fast'", fetch="one")
+        net, hi = {}, {}
+        if raw:
+            try:
+                snap = json.loads(raw["body"]) or {}
+                net = snap.get("network") or {}
+                hi = snap.get("home_info") or {}
+            except Exception:
+                pass
+        def _num(v):
+            try:
+                s = str(v).replace("dBm", "").replace("dB", "").strip()
+                return float(s) if s not in ("", "--", "None", "N/A") else None
+            except Exception:
+                return None
+        rsrp = _num(net.get("rsrp") or net.get("lte_rsrp") or net.get("nr_rsrp") or hi.get("rsrp"))
+        rsrq = _num(net.get("rsrq") or net.get("lte_rsrq") or net.get("nr_rsrq") or hi.get("rsrq"))
+        sinr = _num(net.get("sinr") or net.get("lte_sinr") or net.get("nr_sinr") or hi.get("sinr"))
+        lvl = _num(net.get("signal_level") or net.get("signal") or hi.get("signal_level"))
+        ntype = str(net.get("network_type_str") or net.get("network_type") or hi.get("network_type") or "")
+        op = str(net.get("operator") or hi.get("operator") or "")
+        if rsrp is not None and (poller._peak_rsrp is None or rsrp > poller._peak_rsrp):
+            poller._peak_rsrp = rsrp
+        if rsrp is None:
+            quality, tip = "unknown", "Waiting for router RSRP telemetry — make sure your ODU is connected."
+        elif rsrp >= -80:
+            quality, tip = "excellent", "Excellent signal! Your ODU is in an ideal spot for peak 5G/4G speeds."
+        elif rsrp >= -90:
+            quality, tip = "good", "Good signal. Minor height or angle adjustments may squeeze out extra speed."
+        elif rsrp >= -100:
+            quality, tip = "fair", "Fair signal. Try moving the ODU closer to a window or higher up facing the nearest mast."
+        else:
+            quality, tip = "poor", "Weak signal. Relocate the ODU outdoors or by an unobstructed window and rotate slowly while watching Peak Hold."
+        return jsonify({
+            "current": {
+                "rsrp": rsrp, "rsrq": rsrq, "sinr": sinr,
+                "level": int(lvl) if lvl is not None else None,
+                "net_type": ntype, "operator": op,
+                "quality": quality, "tip": tip,
+            },
+            "peak_rsrp": poller._peak_rsrp,
+            "series": store.signal_history(hours=hours),
+            "outages": store.recent_outages(limit=30),
+            "uptime_24h": store.uptime_pct(hours=24),
+        })
+
+    @app.post("/api/signal/peak/reset")
+    @require_auth
+    def signal_peak_reset():
+        poller._peak_rsrp = None
+        return jsonify({"ok": True})
 
     # -------------------------------------------------------------- usage
     @app.get("/api/usage")
@@ -877,10 +1027,10 @@ def create_app(cfg: Config, poller: Poller):
         client_rows = store.site_client_summary(hours=hours)
         # join client_ip -> device names/mac from DHCP inventory
         devs = {d["last_ip"]: d for d in
-                store.q("SELECT mac, last_ip, last_hostname, vendor FROM devices")}
+                store.q("SELECT mac, last_ip, last_hostname, nickname, vendor FROM devices")}
         for row in client_rows:
             d = devs.get(row["client_ip"])
-            row["hostname"] = d["last_hostname"] if d else "unknown device"
+            row["hostname"] = ((d["nickname"] or d["last_hostname"]) if d else "unknown device") or "unknown device"
             row["mac"] = d["mac"] if d else ""
         # per-device usage ranking (DNS activity; firmware keeps no per-IP bytes)
         ranking = sorted(client_rows, key=lambda r: (-r["hits"], r["hostname"]))
@@ -1342,9 +1492,12 @@ def create_app(cfg: Config, poller: Poller):
     @require_auth
     @require_license
     def vouchers_list():
+        my_ip = _my_ip()
         out = {
             "vouchers": voucher.list_vouchers(),
             "pool": voucher.pool_status(getattr(poller, "router", None)),
+            "revenue": voucher.revenue_summary(),
+            "portal_url": f"http://{my_ip}/" if my_ip else "",
         }
         if request.args.get("gate") and getattr(poller, "router", None):
             if _feat("vouchers"):
@@ -1363,16 +1516,20 @@ def create_app(cfg: Config, poller: Poller):
         try:
             count = max(1, min(50, int(body.get("count", 1))))
             quota_gb = float(body.get("quota_gb", 20))
+            price_ngn = max(0, int(body.get("price_ngn", 0) or 0))
+            v_days = max(0, min(3650, int(body.get("validity_days", 0) or 0)))
             if quota_gb <= 0:
                 raise ValueError
         except (TypeError, ValueError):
             return jsonify({"error": "bad count/quota_gb"}), 400
         quota_mb = int(round(quota_gb * 1024))
-        codes = voucher.generate(count, quota_mb, str(body.get("note") or ""))
+        codes = voucher.generate(count, quota_mb, str(body.get("note") or ""),
+                                 price_ngn=price_ngn, validity_days=v_days)
         store.exec("INSERT INTO events(ts, kind, level, detail) VALUES(?,?,?,?)",
                    (store.now(), "voucher_generate", "info",
-                    f"{len(codes)} x {quota_gb:g}GB"))
-        return jsonify({"codes": codes, "quota_mb": quota_mb})
+                    f"{len(codes)} x {quota_gb:g}GB" + (f" (₦{price_ngn})" if price_ngn else "")))
+        return jsonify({"codes": codes, "quota_mb": quota_mb,
+                        "price_ngn": price_ngn, "validity_days": v_days})
 
     @app.post("/api/vouchers/<code>/revoke")
     @require_auth
@@ -1547,6 +1704,143 @@ def create_app(cfg: Config, poller: Poller):
                    (store.now(), "voucher_wps", "warning",
                     "WPS off: " + json.dumps(res)))
         return jsonify(res), 200 if all(r.get("ok") for r in res.values()) else 502
+
+    # ---------------------------------------- PC in-app auto-updater
+    _upd = {
+        "state": "idle",        # idle | downloading | launching | done | error
+        "progress": 0,
+        "downloaded_mb": 0.0,
+        "total_mb": 0.0,
+        "message": "",
+        "error": "",
+        "asset": "",
+        "latest": "",
+    }
+    _upd_lock = threading.Lock()
+    _RELEASE_API = "https://api.github.com/repos/Ademileke12/odu-tracker/releases/latest"
+    _RELEASE_DL_BASE = "https://github.com/Ademileke12/odu-tracker/releases/latest/download/"
+
+    def _ver_tuple(v: str):
+        parts = []
+        for p in str(v or "0").lstrip("vV").split("."):
+            num = "".join(c for c in p if c.isdigit())
+            parts.append(int(num) if num else 0)
+        while len(parts) < 3:
+            parts.append(0)
+        return tuple(parts[:3])
+
+    def _platform_asset():
+        if on_android():
+            return "ODU-Tracker.apk", False
+        if sys.platform == "win32":
+            return "ODU-Tracker-Setup.exe", True
+        if sys.platform == "darwin":
+            return "ODU-Tracker-arm64.dmg", True
+        return "odu-tracker-amd64.deb", True
+
+    @app.get("/api/update/latest")
+    def pc_update_check():
+        import requests as _req
+        cur = __import__("odu_tracker").__version__
+        asset_name, can_in_app = _platform_asset()
+        dl_url = _RELEASE_DL_BASE + asset_name
+        latest = cur
+        size_bytes = 0
+        notes = ""
+        err = ""
+        try:
+            r = _req.get(_RELEASE_API, timeout=6,
+                         headers={"Accept": "application/vnd.github+json",
+                                  "User-Agent": f"ODU-Tracker/{cur}"})
+            if r.ok:
+                data = r.json() or {}
+                latest = str(data.get("tag_name") or cur).lstrip("vV")
+                notes = str(data.get("body") or "")[:400]
+                for a in data.get("assets") or []:
+                    if a.get("name") == asset_name:
+                        dl_url = a.get("browser_download_url") or dl_url
+                        size_bytes = int(a.get("size") or 0)
+                        break
+            else:
+                err = f"GitHub returned HTTP {r.status_code}"
+        except Exception as exc:
+            err = str(exc)[:140]
+        avail = _ver_tuple(latest) > _ver_tuple(cur)
+        return jsonify({
+            "current_version": cur,
+            "latest_version": latest,
+            "update_available": avail,
+            "asset_name": asset_name,
+            "download_url": dl_url,
+            "size_mb": round(size_bytes / (1024 * 1024), 1) if size_bytes else None,
+            "release_notes": notes,
+            "platform": "android" if on_android() else sys.platform,
+            "can_install_in_app": can_in_app,
+            "error": err,
+        })
+
+    @app.get("/api/update/status")
+    def update_status():
+        with _upd_lock:
+            return jsonify(dict(_upd))
+
+    @app.post("/api/update/install")
+    def update_install():
+        asset_name, can_in_app = _platform_asset()
+        if not can_in_app:
+            return jsonify({"ok": False, "error": "In-app install is for PC (Windows/macOS/Linux); download the APK on Android."}), 400
+        with _upd_lock:
+            if _upd["state"] in ("downloading", "launching"):
+                return jsonify({"ok": True, **dict(_upd)})
+            _upd.update(state="downloading", progress=0, downloaded_mb=0.0,
+                        total_mb=0.0, message=f"Downloading {asset_name}…",
+                        error="", asset=asset_name)
+
+        def _worker():
+            import subprocess, tempfile, requests as _req
+            url = _RELEASE_DL_BASE + asset_name
+            dest = os.path.join(tempfile.gettempdir(), asset_name)
+            try:
+                with _req.get(url, stream=True, timeout=30, allow_redirects=True,
+                              headers={"User-Agent": "ODU-Tracker-Updater"}) as r:
+                    if not r.ok:
+                        raise RuntimeError(f"Download failed (HTTP {r.status_code})")
+                    total = int(r.headers.get("content-length") or 0)
+                    got = 0
+                    with open(dest, "wb") as fh:
+                        for chunk in r.iter_content(chunk_size=131072):
+                            if not chunk:
+                                continue
+                            fh.write(chunk)
+                            got += len(chunk)
+                            pct = min(99, int(round(100 * got / total))) if total else 0
+                            with _upd_lock:
+                                _upd["progress"] = pct
+                                _upd["downloaded_mb"] = round(got / (1024 * 1024), 1)
+                                _upd["total_mb"] = round(total / (1024 * 1024), 1) if total else 0.0
+                with _upd_lock:
+                    _upd.update(state="launching", progress=100,
+                                message=f"Launching {asset_name} installer…")
+                if sys.platform == "win32":
+                    # NSIS one-click installer supports /S silent upgrade + relaunch
+                    subprocess.Popen([dest, "/S"], close_fds=True)
+                    msg = "Installer launched! ODU Tracker will update and restart automatically."
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", dest], close_fds=True)
+                    msg = "DMG opened — drag ODU Tracker into Applications to finish."
+                else:
+                    subprocess.Popen(["xdg-open", dest], close_fds=True)
+                    msg = f"Installer opened ({dest}) — confirm in Software Installer to finish."
+                with _upd_lock:
+                    _upd.update(state="done", progress=100, message=msg)
+            except Exception as exc:
+                with _upd_lock:
+                    _upd.update(state="error", error=str(exc)[:180],
+                                message="Update failed — you can still use the manual download button.")
+
+        threading.Thread(target=_worker, daemon=True, name="pc-updater").start()
+        with _upd_lock:
+            return jsonify({"ok": True, **dict(_upd)})
 
     # ------------------------------------ auto-start the DNS/portal stack
     # Restarting the app must not silently leave the LAN un-monitored (or,

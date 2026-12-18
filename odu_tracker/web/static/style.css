@@ -562,6 +562,72 @@ html[data-theme="light"] .badge.orange{color:#ea580c}
 }
 @keyframes pop{from{transform:translateY(10px);opacity:0}}
 
+/* ---------- modals & feature widgets ---------- */
+.modal-bg{
+  position:fixed;inset:0;z-index:120;background:rgba(4,6,10,.68);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .16s ease;
+}
+.modal{
+  width:min(480px,95vw);max-height:90vh;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-xl);
+  padding:24px;box-shadow:0 24px 64px rgba(0,0,0,.5);
+}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.modal-head h3{font-family:var(--font-d);font-size:1.12rem;font-weight:700}
+.modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+
+/* preset pills */
+.preset-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.preset-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:99px;
+  background:var(--panel2);border:1px solid var(--line2);color:var(--muted);
+  font-size:.76rem;font-weight:700;cursor:pointer;transition:.15s;
+}
+.preset-pill:hover{border-color:var(--accent);color:var(--text);background:var(--accent-soft)}
+.preset-pill b{color:var(--accent)}
+
+/* voucher ticket / QR card */
+.v-ticket{
+  display:flex;gap:18px;align-items:center;flex-wrap:wrap;
+  background:var(--panel2);border:1px dashed var(--line2);border-radius:var(--r);
+  padding:18px;margin-bottom:14px;
+}
+.v-ticket-qr{background:#fff;padding:8px;border-radius:12px;line-height:0;box-shadow:var(--shadow-sm);flex:none}
+.v-ticket-info{flex:1;min-width:170px}
+.v-ticket-code{font-family:var(--mono);font-size:1.35rem;font-weight:700;letter-spacing:1.2px;color:var(--accent);margin:4px 0 8px}
+.v-ticket-meta{font-size:.82rem;color:var(--muted);line-height:1.6}
+
+/* budget forecast strip */
+.budget-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.bstat{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px}
+.bstat span{display:block;font-size:.68rem;color:var(--faint);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.bstat b{display:block;font-family:var(--font-d);font-size:1.25rem;font-weight:700;margin-top:4px}
+@media(max-width:760px){.budget-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* signal alignment meter */
+.sig-meter-wrap{position:relative;margin:16px 0 12px}
+.sig-track{
+  height:20px;border-radius:99px;overflow:hidden;position:relative;
+  background:linear-gradient(90deg,#f43f5e 0%,#f59e0b 40%,#10b981 78%,#059669 100%);
+  opacity:.24;
+}
+.sig-fill{
+  position:absolute;top:0;left:0;height:20px;border-radius:99px;
+  background:linear-gradient(90deg,#f43f5e 0%,#f59e0b 45%,#10b981 85%);
+  transition:width .4s cubic-bezier(.2,.8,.2,1);
+}
+.sig-peak{
+  position:absolute;top:-5px;width:4px;height:30px;border-radius:4px;
+  background:var(--text);box-shadow:0 0 8px rgba(0,0,0,.4);transition:left .3s ease;
+}
+.sig-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.7rem;color:var(--faint);margin-top:6px}
+.sig-hero{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.sig-dbm{font-family:var(--font-d);font-size:2.4rem;font-weight:700;letter-spacing:-1px;line-height:1}
+.dev-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:.85rem;margin-right:8px;vertical-align:middle}
+.chk-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.chk-row label{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted);cursor:pointer}
+.chk-row input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+
 /* responsive */
 @media(max-width:1120px){
   .g4{grid-template-columns:repeat(2,1fr)}

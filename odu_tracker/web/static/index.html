@@ -54,16 +54,20 @@
   <div class="credit">Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></div>
 </div>
 
-<!-- ================================================ force update (v1.5.0) -->
+<!-- ================================================ force update (v1.5.0+) -->
 <div id="updateView" class="splash nodu" hidden>
   <div class="splash-logo offline"><svg><use href="#i-logo"/></svg></div>
   <div class="splash-name">Update required</div>
   <p class="nodu-text" id="updMsg">A newer version of ODU Tracker is required.</p>
-  <div class="splash-bar"><span></span></div>
+  <div class="meter" id="updProgWrap" hidden style="width:min(320px,80vw);margin:6px 0"><div id="updProgBar"></div></div>
+  <div class="splash-bar" id="updSpinBar"><span></span></div>
   <div class="splash-status" id="updStatus"></div>
-  <a class="btn" id="updGo" href="https://odu-tracker-site.vercel.app/#download"
-     target="_blank" rel="noopener">⤓ DOWNLOAD THE LATEST VERSION</a>
-  <button class="btn" id="updRetry" style="margin-top:10px">↻ Check again</button>
+  <div class="btn-group" style="justify-content:center;margin-top:6px">
+    <button class="btn primary" id="updAutoBtn">⚡ Update Now (In-App)</button>
+    <a class="btn" id="updGo" href="https://odu-tracker-site.vercel.app/#download"
+       target="_blank" rel="noopener">⤓ Manual Download</a>
+    <button class="btn ghost" id="updRetry">↻ Check again</button>
+  </div>
   <div class="credit">Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></div>
 </div>
 
@@ -233,6 +237,7 @@
       <div class="navlink" data-tab="websites"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.4 3 14.6 0 18-3-3.4-3-14.6 0-18z"/></svg><span>Websites</span></div>
       <div class="navlink" data-tab="vouchers"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 6.5v11" stroke-dasharray="2 2.4"/></svg><span>Vouchers</span></div>
       <div class="navlink" data-tab="speed"><svg viewBox="0 0 24 24"><path d="M4 16a8.5 8.5 0 1 1 16 0"/><path d="M12 16l4.5-5.5"/><circle cx="12" cy="16" r="1.6"/></svg><span>Speed test</span></div>
+      <div class="navlink" data-tab="signal"><svg viewBox="0 0 24 24"><path d="M4 19h2v-4H4zm5 0h2v-8H9zm5 0h2v-12h-2zm5 0h2V3h-2z"/></svg><span>Signal</span></div>
       <div class="navlink" data-tab="alerts"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6.5H4c.5-1 2-2.5 2-6.5z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg><span>Alerts</span><span class="nav-badge" id="navAlertBadge" hidden>0</span></div>
       <div class="navlink" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9"/><circle cx="16.5" cy="7" r="2.2"/><path d="M4 15h4"/><circle cx="11" cy="15" r="2.2"/><path d="M16 15h4"/></svg><span>Settings</span></div>
     </nav>
@@ -288,6 +293,23 @@
             <div class="kpi-top"><span class="kpi-label">Throughput</span><span class="kpi-ic">≈</span></div>
             <div class="kpi-val" id="kpiRateNow"></div>
             <div class="kpi-sub" id="kpiRateSub">1-h avg: </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px" id="budgetCard">
+          <div class="card-head">
+            <h3>Data budget &amp; burn-rate forecast</h3>
+            <div class="head-actions">
+              <span class="badge gray" id="budgetStatusBadge">no plan set</span>
+              <a class="link" data-tab="settings">Configure budget →</a>
+            </div>
+          </div>
+          <div class="meter" style="margin-top:0"><div id="budgetBar"></div></div>
+          <div class="budget-grid">
+            <div class="bstat"><span>Daily pace</span><b id="bDailyAvg">…</b></div>
+            <div class="bstat"><span>Projected cycle</span><b id="bProjected">…</b></div>
+            <div class="bstat"><span>Days left at pace</span><b id="bDaysPace">…</b></div>
+            <div class="bstat"><span>Cycle resets in</span><b id="bDaysCycle">…</b></div>
           </div>
         </div>
 
@@ -369,6 +391,20 @@
       <!-- ═══════════════════════ websites ═══════════════════════ -->
       <section data-view="websites" hidden>
         <div class="card" id="sitesBanner" style="margin-bottom:16px"></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <h3>App updates (PC in-app updater)</h3>
+            <span class="badge gray" id="setUpdBadge">v2.1.0</span>
+          </div>
+          <p style="color:var(--muted);font-size:.86rem;margin-bottom:12px" id="setUpdText">
+            Check for new releases and install updates directly inside the app on Windows, macOS, or Linux — no browser download needed.
+          </p>
+          <div class="meter" id="setUpdProgWrap" hidden style="margin-top:0;margin-bottom:12px"><div id="setUpdProgBar"></div></div>
+          <div class="btn-group">
+            <button class="btn" id="btnSetUpdCheck">↻ Check for updates</button>
+            <button class="btn primary" id="btnSetUpdInstall" hidden>⚡ Install update now</button>
+          </div>
+        </div>
         <div class="grid g2">
           <div class="card">
             <div class="card-head">
@@ -446,9 +482,9 @@
             <div class="kpi-sub" id="vpRemainingSub">planned cap − SIM used</div>
           </div>
           <div class="card kpi">
-            <div class="kpi-top"><span class="kpi-label">SIM used (month)</span><span class="kpi-ic">Σ</span></div>
-            <div class="kpi-val" id="vpUsed"></div>
-            <div class="kpi-sub" id="vpUsedSub">router counter (cmd 337)</div>
+            <div class="kpi-top"><span class="kpi-label">Voucher revenue</span><span class="kpi-ic">₦</span></div>
+            <div class="kpi-val okv" id="vpRevMonth">₦0</div>
+            <div class="kpi-sub" id="vpRevSub">today ₦0 · total ₦0</div>
           </div>
           <div class="card kpi">
             <div class="kpi-top"><span class="kpi-label">Router cap</span><span class="kpi-ic">⛨</span></div>
@@ -456,20 +492,35 @@
             <div class="kpi-sub" id="vpCapSub">limit switch state</div>
           </div>
         </div>
+        <span id="vpUsed" hidden></span><span id="vpUsedSub" hidden></span>
 
         <div class="grid g2" style="margin-top:16px">
           <div class="card">
-            <div class="card-head"><h3>Generate codes</h3><span class="tagline">quota credits the shared pool when redeemed</span></div>
+            <div class="card-head"><h3>Generate codes</h3><span class="tagline">pick a preset or customize quota, validity &amp; price</span></div>
+            <div class="preset-bar" id="vPresets">
+              <button type="button" class="preset-pill" data-gb="1" data-days="1" data-price="300" data-note="1-Day Pass">1 GB · 1d · <b>₦300</b></button>
+              <button type="button" class="preset-pill" data-gb="5" data-days="7" data-price="1200" data-note="Weekly Pass">5 GB · 7d · <b>₦1,200</b></button>
+              <button type="button" class="preset-pill" data-gb="20" data-days="30" data-price="4000" data-note="Monthly 20GB">20 GB · 30d · <b>₦4,000</b></button>
+              <button type="button" class="preset-pill" data-gb="50" data-days="30" data-price="8500" data-note="Power 50GB">50 GB · 30d · <b>₦8,500</b></button>
+            </div>
             <div class="st-row">
-              <div style="flex:1;min-width:96px">
+              <div style="flex:1;min-width:72px">
                 <label class="kpi-label" style="display:block;margin-bottom:6px">Codes</label>
                 <input class="search" id="vCount" type="number" min="1" max="50" value="1">
               </div>
-              <div style="flex:1;min-width:96px">
+              <div style="flex:1;min-width:86px">
                 <label class="kpi-label" style="display:block;margin-bottom:6px">Quota (GB)</label>
                 <input class="search" id="vQuota" type="number" min="1" value="20">
               </div>
-              <div style="flex:2;min-width:130px">
+              <div style="flex:1;min-width:86px">
+                <label class="kpi-label" style="display:block;margin-bottom:6px">Valid (days)</label>
+                <input class="search" id="vDays" type="number" min="0" max="365" value="30">
+              </div>
+              <div style="flex:1;min-width:96px">
+                <label class="kpi-label" style="display:block;margin-bottom:6px">Price (₦)</label>
+                <input class="search" id="vPrice" type="number" min="0" step="50" value="0" placeholder="0">
+              </div>
+              <div style="flex:1.5;min-width:120px">
                 <label class="kpi-label" style="display:block;margin-bottom:6px">Note</label>
                 <input class="search" id="vNote" placeholder="optional label">
               </div>
@@ -589,6 +640,67 @@
         </div>
       </section>
 
+      <!-- ═══════════════════════ signal ═══════════════════════ -->
+      <section data-view="signal" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <h3>5G / 4G antenna placement meter</h3>
+            <div class="head-actions">
+              <label class="switchrow" style="font-size:.8rem"><input type="checkbox" id="sigFastAlign"><span class="sw2"></span>Live 2s align</label>
+              <button class="btn xs" id="btnSigPeakReset">Reset peak</button>
+            </div>
+          </div>
+          <div class="sig-hero">
+            <div class="sig-dbm" id="sigRsrp">…</div>
+            <span class="badge gray" id="sigQualBadge">waiting</span>
+            <span class="tagline" id="sigMeta"></span>
+          </div>
+          <div class="sig-meter-wrap">
+            <div class="sig-track"></div>
+            <div class="sig-fill" id="sigFill" style="width:0%"></div>
+            <div class="sig-peak" id="sigPeakMark" style="left:0%;display:none" title="Session peak RSRP"></div>
+            <div class="sig-scale">
+              <span>-120 dBm (Poor)</span><span>-100 dBm (Fair)</span><span>-85 dBm (Good)</span><span>-60 dBm (Excellent)</span>
+            </div>
+          </div>
+          <div class="budget-grid">
+            <div class="bstat"><span>Peak hold</span><b id="sigPeakVal">…</b></div>
+            <div class="bstat"><span>SINR (clarity)</span><b id="sigSinr">…</b></div>
+            <div class="bstat"><span>RSRQ (quality)</span><b id="sigRsrq">…</b></div>
+            <div class="bstat"><span>24h uptime</span><b id="sigUptime">100%</b></div>
+          </div>
+          <div class="chart-note" id="sigTip" style="margin-top:12px">Move or rotate your ODU slowly while watching the Peak Hold marker to find the strongest cell tower angle.</div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <h3>App updates (PC in-app updater)</h3>
+            <span class="badge gray" id="setUpdBadge">v2.1.0</span>
+          </div>
+          <p style="color:var(--muted);font-size:.86rem;margin-bottom:12px" id="setUpdText">
+            Check for new releases and install updates directly inside the app on Windows, macOS, or Linux — no browser download needed.
+          </p>
+          <div class="meter" id="setUpdProgWrap" hidden style="margin-top:0;margin-bottom:12px"><div id="setUpdProgBar"></div></div>
+          <div class="btn-group">
+            <button class="btn" id="btnSetUpdCheck">↻ Check for updates</button>
+            <button class="btn primary" id="btnSetUpdInstall" hidden>⚡ Install update now</button>
+          </div>
+        </div>
+        <div class="grid g2">
+          <div class="card">
+            <div class="card-head"><h3>Signal history (24 h)</h3><span class="tagline">RSRP dBm (higher is stronger)</span></div>
+            <div class="chartbox" id="sigChart"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>ISP outage &amp; downtime log</h3><span class="tagline" id="outageCountTag">0 drops</span></div>
+            <div class="tablewrap"><table id="outageTable">
+              <thead><tr><th>Started</th><th>Duration</th><th>Reason</th><th>State</th></tr></thead>
+              <tbody><tr><td colspan="4"><div class="empty">no outages recorded</div></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ═══════════════════════ alerts ═══════════════════════ -->
       <section data-view="alerts" hidden>
         <div class="card">
@@ -599,6 +711,43 @@
 
       <!-- ═══════════════════════ settings ═══════════════════════ -->
       <section data-view="settings" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head"><h3>Data budget &amp; burn-rate alerts</h3><span class="tagline">get warned before your data plan runs out</span></div>
+          <div class="st-row">
+            <div style="flex:1;min-width:130px">
+              <label class="kpi-label" style="display:block;margin-bottom:6px">Monthly plan (GB)</label>
+              <input id="setPlanGb" type="number" min="0" step="1" placeholder="e.g. 200 (0 = auto)">
+            </div>
+            <div style="flex:1;min-width:120px">
+              <label class="kpi-label" style="display:block;margin-bottom:6px">Billing reset day</label>
+              <input id="setResetDay" type="number" min="1" max="28" value="1">
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label class="kpi-label" style="display:block;margin-bottom:6px">Daily spike alert (GB)</label>
+              <input id="setSpikeGb" type="number" min="0" step="0.5" placeholder="e.g. 15 (0 = off)">
+            </div>
+            <button class="btn primary" id="btnBudgetSave" style="align-self:flex-end">Save budget</button>
+          </div>
+          <div class="chk-row">
+            <label><input type="checkbox" id="chkThr50" checked> Alert at 50%</label>
+            <label><input type="checkbox" id="chkThr75" checked> Alert at 75%</label>
+            <label><input type="checkbox" id="chkThr90" checked> Alert at 90%</label>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <h3>App updates (PC in-app updater)</h3>
+            <span class="badge gray" id="setUpdBadge">v2.1.0</span>
+          </div>
+          <p style="color:var(--muted);font-size:.86rem;margin-bottom:12px" id="setUpdText">
+            Check for new releases and install updates directly inside the app on Windows, macOS, or Linux — no browser download needed.
+          </p>
+          <div class="meter" id="setUpdProgWrap" hidden style="margin-top:0;margin-bottom:12px"><div id="setUpdProgBar"></div></div>
+          <div class="btn-group">
+            <button class="btn" id="btnSetUpdCheck">↻ Check for updates</button>
+            <button class="btn primary" id="btnSetUpdInstall" hidden>⚡ Install update now</button>
+          </div>
+        </div>
         <div class="grid g2">
           <div class="card">
             <div class="card-head"><h3>Data-usage counter</h3></div>
@@ -643,8 +792,87 @@
   </div>
 </div>
 
+<!-- ====================================== Device Edit / Pause / Schedule Modal -->
+<div class="modal-bg" id="devModal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="devModalTitle">Manage device</h3>
+      <button class="btn xs ghost" id="devModalClose">✕</button>
+    </div>
+    <div class="field">
+      <label for="devNickInput">Custom nickname</label>
+      <input id="devNickInput" placeholder="e.g. Living Room TV, Dad's Phone" maxlength="48">
+    </div>
+    <div class="field">
+      <label for="devCatInput">Device category</label>
+      <select id="devCatInput">
+        <option value="">Default</option>
+        <option value="phone">📱 Phone</option>
+        <option value="laptop">💻 Laptop / PC</option>
+        <option value="tv">📺 Smart TV</option>
+        <option value="tablet">📲 Tablet</option>
+        <option value="console">🎮 Game Console</option>
+        <option value="iot">🔌 Smart Home / IoT</option>
+      </select>
+    </div>
+    <div class="field" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <label>Quick timed pause (Soft Cut)</label>
+      <div class="btn-group" style="margin-top:6px">
+        <button type="button" class="btn xs warn" data-pause="30">30 min</button>
+        <button type="button" class="btn xs warn" data-pause="60">1 hour</button>
+        <button type="button" class="btn xs warn" data-pause="120">2 hours</button>
+        <button type="button" class="btn xs warn" data-pause="morning">Until 6 AM</button>
+        <button type="button" class="btn xs" data-pause="lift">Lift pause</button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <label class="switchrow" style="margin-bottom:10px;text-transform:none;letter-spacing:0">
+        <input type="checkbox" id="devSchedOn"><span class="sw2"></span>Recurring bedtime / focus schedule (auto Soft Cut)
+      </label>
+      <div class="st-row">
+        <div style="flex:1">
+          <label for="devSchedStart">Start time</label>
+          <input type="time" id="devSchedStart" value="22:00">
+        </div>
+        <div style="flex:1">
+          <label for="devSchedEnd">End time</label>
+          <input type="time" id="devSchedEnd" value="06:00">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="devModalCancel">Cancel</button>
+      <button class="btn primary" id="devModalSave">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================== Shareable Voucher QR Card Modal -->
+<div class="modal-bg" id="vQrModal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Shareable voucher card</h3>
+      <button class="btn xs ghost" id="vQrClose">✕</button>
+    </div>
+    <div class="v-ticket" id="vTicketBox">
+      <div class="v-ticket-qr" id="vQrSvg"></div>
+      <div class="v-ticket-info">
+        <div class="kpi-label">ODU Wi-Fi Voucher</div>
+        <div class="v-ticket-code" id="vQrCode">…</div>
+        <div class="v-ticket-meta" id="vQrMeta"></div>
+      </div>
+    </div>
+    <div class="btn-group" style="justify-content:stretch">
+      <button class="btn" id="vQrCopyMsg" style="flex:1">Copy message</button>
+      <a class="btn primary" id="vQrWa" target="_blank" rel="noopener" style="flex:1">Share on WhatsApp</a>
+      <button class="btn" id="vQrPrint">Print</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <div class="chart-tip" id="chartTip"></div>
+<script src="/static/qr.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/app.js"></script>
 </body>

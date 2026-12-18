@@ -90,6 +90,7 @@ $("go").onclick=async()=>{
   }
 };
 $("code").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
+(function(){const q=new URLSearchParams(location.search).get("code");if(q)$("code").value=q.trim();})();
 function format(mb){return mb>=1024?(mb/1024).toFixed(0)+" GB":mb+" MB"}
 </script>
 </body></html>"""

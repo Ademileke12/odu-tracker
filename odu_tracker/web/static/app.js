@@ -954,8 +954,9 @@ function go(tab) {
     websites:  ["Websites", "Per-device browsing activity (DNS log)"],
     vouchers:  ["Vouchers", "Codes, shared data pool & device gating"],
     speed:     ["Speed test", "Real throughput over your line"],
+    signal:    ["Signal & outages", "5G/4G antenna placement meter & ISP uptime log"],
     alerts:    ["Alerts", "New devices, soft cuts and router events"],
-    settings:  ["Settings", "Counter resets, DNS log, raw data"],
+    settings:  ["Settings", "Budget alerts, counter resets, DNS log, raw data"],
   };
   const t = titles[tab] || ["ODU Tracker", ""];
   $("#pageTitle").textContent = t[0];
@@ -967,8 +968,9 @@ function loadTab(tab) {
   if (tab === "websites") { pollSites(); pollDnscfg(); }
   if (tab === "vouchers") pollVouchers();
   if (tab === "speed") { pollSpeed(); pollAlertBadge(); }
+  if (tab === "signal") pollSignal();
   if (tab === "alerts") pollAlerts();
-  if (tab === "settings") { pollDnscfg(); renderResetNote(); }
+  if (tab === "settings") { pollDnscfg(); renderResetNote(); loadBudgetForm(); }
 }
 
 /* ---------------------------------------------------------------- timers */
@@ -995,6 +997,7 @@ async function pollStatus() {
     S.lastStatus = d;
     const st = d.flow || {};
     const u = d.usage || {};
+    if (d.budget) renderBudgetCard(d.budget);
     // KPIs
     $("#kpiMonth").textContent = d.rates ? fmtGB(st.total_mb) : "…";
     const limitGB = st.limit_switch === "1" || st.limit_switch === 1
@@ -1128,34 +1131,57 @@ async function pollDevices() {
     $("#devOnlineCount").textContent = `${S.devices.filter(x => x.online).length} online / ${S.devices.length} known`;
     // dashboard chips
     const online = S.devices.filter(x => x.online);
-    $("#devChips").innerHTML = online.map(x =>
-      `<span class="chip"><b style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.last_hostname || "device")}</b>${esc(x.last_ip || "")}</span>`).join("")
+    $("#devChips").innerHTML = online.map(x => {
+      const ic = CAT_ICON[x.category] ? CAT_ICON[x.category] + " " : "";
+      return `<span class="chip"><b style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ic}${esc(devDisplayName(x))}</b>${esc(x.last_ip || "")}</span>`;
+    }).join("")
       || '<span class="empty" style="padding:6px">none right now</span>';
     renderDevTable();
     // leaderboard driven by the sites/rank cache (refreshed by its own timer)
     renderRank();
   } catch { /* transient */ }
 }
+const CAT_ICON = { phone: "📱", laptop: "💻", tv: "📺", tablet: "📲", console: "🎮", iot: "🔌" };
+function devDisplayName(x) { return (x && (x.nickname || x.display_name || x.last_hostname)) || "unknown"; }
+function fmtLeft(untilTs) {
+  const s = Math.max(0, Math.round(untilTs - Date.now() / 1000));
+  if (s < 60) return s + "s left";
+  if (s < 3600) return Math.ceil(s / 60) + "m left";
+  return (s / 3600).toFixed(1) + "h left";
+}
+
 function renderDevTable() {
   const q = ($("#devSearch").value || "").toLowerCase();
   const rows = S.devices.filter(x =>
-    !q || `${x.last_hostname} ${x.last_ip} ${x.mac} ${x.vendor}`.toLowerCase().includes(q));
+    !q || `${x.nickname || ""} ${x.last_hostname} ${x.last_ip} ${x.mac} ${x.vendor}`.toLowerCase().includes(q));
   $("#devTable tbody").innerHTML = rows.map(x => {
     const lvl = (x.risklevel || "unknown").toLowerCase();
     const badge = x.online ? '<span class="badge green">online</span>'
       : '<span class="badge gray">offline</span>';
     const flags = [];
     if (x.trusted) flags.push('<span class="badge green">trusted</span>');
-    if (x.softcut) flags.push('<span class="badge orange">soft cut</span>');
+    if (x.softcut) {
+      const rem = x.softcut_until ? ` · ${fmtLeft(x.softcut_until)}` : "";
+      flags.push(`<span class="badge orange">soft cut${rem}</span>`);
+    }
+    if (x.schedule && x.schedule.enabled) {
+      flags.push(`<span class="badge ${x.schedule_active ? "orange" : "gray"}">sched ${esc(x.schedule.start)}–${esc(x.schedule.end)}</span>`);
+    }
     if (!x.trusted && x.age_days < 7) flags.push('<span class="badge yellow">new</span>');
+    const ic = CAT_ICON[x.category] ? `<span class="dev-ic">${CAT_ICON[x.category]}</span>` : "";
+    const dname = devDisplayName(x);
+    const subParts = [];
+    if (x.nickname && x.last_hostname && x.nickname !== x.last_hostname) subParts.push(x.last_hostname);
+    subParts.push(x.vendor || (x.mac.startsWith("2E") || x.mac.startsWith("62") ? "randomized MAC" : "unknown vendor"));
     return `<tr>
-      <td><b>${esc(x.last_hostname || "unknown")}</b><br><span class="tagline">${esc(x.vendor || (x.mac.startsWith("2E") || x.mac.startsWith("62") ? "randomized MAC" : "unknown vendor"))}</span></td>
+      <td>${ic}<b>${esc(dname)}</b><br><span class="tagline">${esc(subParts.join(" · "))}</span></td>
       <td class="mono">${esc(x.last_ip || "…")}</td>
       <td class="mono" style="font-size:.72rem">${esc(x.mac)}</td>
       <td>${badge}<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">${flags.join("")}</div></td>
       <td><span class="tr-pill tr-${lvl}" title="score ${(+x.riskscore).toFixed(2)}">${lvl}</span></td>
       <td>${fmtDT(x.first_seen)}</td>
       <td class="right"><div class="act-row">
+        <button class="btn xs" data-act="manage" data-mac="${esc(x.mac)}" title="Rename, pause timer, or schedule">Edit</button>
         <button class="btn xs" data-act="trust" data-mac="${esc(x.mac)}">${x.trusted ? "Untrust" : "Trust"}</button>
         <button class="btn xs ${x.softcut ? "" : "warn"}" data-act="softcut" data-mac="${esc(x.mac)}" title="DNS hijack (keeps WiFi)">${x.softcut ? "Lift Cut" : "Soft Cut"}</button>
         <button class="btn xs danger" data-act="remove" data-mac="${esc(x.mac)}" title="Remove device from list">Remove</button>
@@ -1174,9 +1200,13 @@ if (_btnDevRestore) {
   });
 }
 document.addEventListener("click", async e => {
-  const b = e.target.closest('button[data-act="trust"],button[data-act="softcut"],button[data-act="remove"]');
+  const b = e.target.closest('button[data-act="manage"],button[data-act="trust"],button[data-act="softcut"],button[data-act="remove"]');
   if (!b) return;
   const {act, mac} = b.dataset;
+  if (act === "manage") {
+    openDevModal(mac);
+    return;
+  }
   try {
     if (act === "trust") {
       const dev = S.devices.find(x => x.mac === mac);
@@ -1261,10 +1291,13 @@ async function pollVouchers() {
     }
     fillClaimDevices();
     const d = await api("/api/vouchers?gate=1");
+    S.vouchers = d.vouchers || [];
+    S.portalUrl = d.portal_url || "";
     renderVoucherPool(d.pool || {});
+    renderVoucherRevenue(d.revenue || {});
     renderVoucherGate(d.gate);
     renderVoucherWps(d.wps);
-    renderVoucherTable(d.vouchers || []);
+    renderVoucherTable(S.vouchers);
     try { renderVoucherUsage(await api("/api/voucher/usage")); } catch { /* transient */ }
     try { renderPortal(await api("/api/dnscfg")); } catch { /* transient */ }
   } catch { /* transient */ }
@@ -1286,7 +1319,7 @@ function renderVoucherUsage(u) {
       : (pct >= 80 ? `<span class="badge yellow">${pct}%</span>`
                    : `<span class="badge green">${pct}%</span>`);
     const dev = (S.devices || []).find(x => x.mac.toUpperCase() === r.mac.toUpperCase());
-    const name = dev ? (dev.hostname || dev.last_hostname || r.mac) : r.mac;
+    const name = dev ? devDisplayName(dev) : r.mac;
     return `<tr><td class="mono">${esc(name)}</td>` +
       `<td class="right">${fmtGB(r.used_mb)}</td>` +
       `<td class="right">${fmtGB(r.quota_mb)}</td>` +
@@ -1442,6 +1475,13 @@ function renderVoucherGate(g) {
   }).join("");
 }
 
+function renderVoucherRevenue(rev) {
+  const fmtN = n => "₦" + Number(n || 0).toLocaleString();
+  const el = $("#vpRevMonth"), sub = $("#vpRevSub");
+  if (el) el.textContent = fmtN(rev.month_ngn);
+  if (sub) sub.textContent = `today ${fmtN(rev.today_ngn)} · total ${fmtN(rev.total_ngn)} (${rev.sold_count || 0} sold)`;
+}
+
 function renderVoucherTable(list) {
   $("#vCountTag").textContent = `${list.length} code(s)`;
   $("#vTable tbody").innerHTML = list.map(v => {
@@ -1450,6 +1490,8 @@ function renderVoucherTable(list) {
       : v.status === "expired" ? '<span class="badge gray">expired</span>'
       : '<span class="badge yellow">active</span>';
     const dev = v.mac ? `<span class="mono" style="font-size:.72rem">${esc(v.mac)}</span>` : "…";
+    const metaNote = [v.note, v.price_ngn ? "₦" + Number(v.price_ngn).toLocaleString() : "", v.validity_days ? v.validity_days + "d" : ""].filter(Boolean).join(" · ");
+    const qrBtn = `<button class="btn xs" data-vqr="${esc(v.code)}" title="QR & WhatsApp card">QR / Share</button>`;
     const revokeBtn = v.status === "active"
       ? `<button class="btn xs warn" data-vrevoke="${esc(v.code)}">Revoke</button>` : "";
     const delBtn = `<button class="btn xs danger" data-vdel="${esc(v.code)}">Delete</button>`;
@@ -1459,9 +1501,22 @@ function renderVoucherTable(list) {
       <td>${badge}</td>
       <td>${dev}</td>
       <td>${v.claimed_at ? fmtDT(v.claimed_at) : "…"}</td>
-      <td>${esc(v.note || "")}</td>
-      <td class="right"><div class="act-row">${revokeBtn}${delBtn}</div></td></tr>`;
+      <td>${esc(metaNote)}</td>
+      <td class="right"><div class="act-row">${qrBtn}${revokeBtn}${delBtn}</div></td></tr>`;
   }).join("") || '<tr><td colspan="7"><div class="empty">no codes yet, generate some above</div></td></tr>';
+}
+
+const _vPresets = $("#vPresets");
+if (_vPresets) {
+  _vPresets.addEventListener("click", e => {
+    const p = e.target.closest(".preset-pill");
+    if (!p) return;
+    $("#vQuota").value = p.dataset.gb;
+    if ($("#vDays")) $("#vDays").value = p.dataset.days;
+    if ($("#vPrice")) $("#vPrice").value = p.dataset.price;
+    $("#vNote").value = p.dataset.note;
+    toast(`Preset applied: ${p.dataset.note}`);
+  });
 }
 
 $("#btnVGen").addEventListener("click", async () => {
@@ -1469,12 +1524,16 @@ $("#btnVGen").addEventListener("click", async () => {
     const d = await api("/api/vouchers", {method: "POST", body: JSON.stringify({
       count: +$("#vCount").value || 1,
       quota_gb: +$("#vQuota").value || 20,
+      validity_days: $("#vDays") ? (+$("#vDays").value || 0) : 0,
+      price_ngn: $("#vPrice") ? (+$("#vPrice").value || 0) : 0,
       note: $("#vNote").value})});
     const out = $("#vCodesOut");
     out.hidden = false;
-    out.innerHTML = `<b>${d.codes.length} code(s) · ${fmtGB(d.quota_mb)} each</b><br>` +
+    const priceTag = d.price_ngn ? ` · ₦${Number(d.price_ngn).toLocaleString()}` : "";
+    out.innerHTML = `<b>${d.codes.length} code(s) · ${fmtGB(d.quota_mb)} each${priceTag}</b><br>` +
       d.codes.map(c => `<span class="mono">${esc(c)}</span>`).join(" · ") +
-      ` <button class="btn xs" id="btnVCopy">Copy</button>`;
+      ` <button class="btn xs" id="btnVCopy">Copy</button>` +
+      (d.codes.length === 1 ? ` <button class="btn xs primary" data-vqr="${esc(d.codes[0])}">Open QR Card</button>` : "");
     const copyBtn = $("#btnVCopy");
     if (copyBtn) copyBtn.onclick = () => {
       navigator.clipboard.writeText(d.codes.join("\n")).then(() => toast("Codes copied"));
@@ -1783,3 +1842,327 @@ function refreshAll() {
   pollAlertBadge(); pollSpeed(true); renderResetNote();
 }
 boot();
+
+
+/* ================================================================
+   v2.1 FEATURES: Budget Forecast · Device Edit/Pause/Schedule
+                  Voucher QR Cards · Signal Placement & Outages
+   ================================================================ */
+
+/* ------------------------------------------- Data Budget & Forecast */
+function renderBudgetCard(b) {
+  if (!b) return;
+  const bar = $("#budgetBar"), badge = $("#budgetStatusBadge");
+  if ($("#bDailyAvg")) $("#bDailyAvg").textContent = b.daily_avg_gb ? `${b.daily_avg_gb.toFixed(1)} GB/day` : "0 GB/day";
+  if ($("#bProjected")) $("#bProjected").textContent = b.projected_gb ? `${b.projected_gb.toFixed(1)} GB` : "…";
+  if ($("#bDaysPace")) $("#bDaysPace").textContent = b.days_left_pace != null ? `${b.days_left_pace} days` : "—";
+  if ($("#bDaysCycle")) $("#bDaysCycle").textContent = `${b.days_left_cycle} days`;
+  if (b.plan_gb > 0 && b.pct_used != null) {
+    if (bar) bar.style.width = Math.min(100, b.pct_used).toFixed(1) + "%";
+    if (badge) {
+      badge.className = "badge " + (b.pct_used >= 90 ? "red" : b.on_track ? "green" : "yellow");
+      badge.textContent = b.on_track
+        ? `${b.pct_used.toFixed(0)}% of ${b.plan_gb} GB · On track`
+        : `${b.pct_used.toFixed(0)}% of ${b.plan_gb} GB · Over pace`;
+    }
+  } else {
+    if (bar) bar.style.width = "0%";
+    if (badge) { badge.className = "badge gray"; badge.textContent = "Set plan in Settings"; }
+  }
+}
+
+async function loadBudgetForm() {
+  try {
+    const b = await api("/api/budget");
+    renderBudgetCard(b);
+    if ($("#setPlanGb")) $("#setPlanGb").value = b.custom_plan_gb || "";
+    if ($("#setResetDay")) $("#setResetDay").value = b.reset_day || 1;
+    if ($("#setSpikeGb")) $("#setSpikeGb").value = b.daily_spike_gb || "";
+    const thrs = b.thresholds || [50, 75, 90];
+    if ($("#chkThr50")) $("#chkThr50").checked = thrs.includes(50);
+    if ($("#chkThr75")) $("#chkThr75").checked = thrs.includes(75);
+    if ($("#chkThr90")) $("#chkThr90").checked = thrs.includes(90);
+  } catch { /* transient */ }
+}
+
+const _btnBudgetSave = $("#btnBudgetSave");
+if (_btnBudgetSave) {
+  _btnBudgetSave.addEventListener("click", async () => {
+    const thresholds = [];
+    if ($("#chkThr50") && $("#chkThr50").checked) thresholds.push(50);
+    if ($("#chkThr75") && $("#chkThr75").checked) thresholds.push(75);
+    if ($("#chkThr90") && $("#chkThr90").checked) thresholds.push(90);
+    try {
+      const b = await api("/api/budget", {
+        method: "POST",
+        body: JSON.stringify({
+          plan_gb: parseFloat($("#setPlanGb").value) || 0,
+          reset_day: parseInt($("#setResetDay").value, 10) || 1,
+          daily_spike_gb: parseFloat($("#setSpikeGb").value) || 0,
+          thresholds,
+        }),
+      });
+      renderBudgetCard(b);
+      toast("Data budget saved");
+    } catch (err) { toast("Failed: " + err.message); }
+  });
+}
+
+/* ---------------------------------- Device Edit / Pause / Schedule */
+let _editMac = null;
+function openDevModal(mac) {
+  const dev = (S.devices || []).find(x => x.mac === mac);
+  if (!dev) return;
+  _editMac = mac;
+  $("#devModalTitle").textContent = `Manage · ${devDisplayName(dev)}`;
+  $("#devNickInput").value = dev.nickname || "";
+  $("#devCatInput").value = dev.category || "";
+  const sc = dev.schedule || {enabled: false, start: "22:00", end: "06:00"};
+  $("#devSchedOn").checked = !!sc.enabled;
+  $("#devSchedStart").value = sc.start || "22:00";
+  $("#devSchedEnd").value = sc.end || "06:00";
+  $("#devModal").hidden = false;
+}
+function closeDevModal() { $("#devModal").hidden = true; _editMac = null; }
+$("#devModalClose")?.addEventListener("click", closeDevModal);
+$("#devModalCancel")?.addEventListener("click", closeDevModal);
+$("#devModal")?.addEventListener("click", e => { if (e.target === $("#devModal")) closeDevModal(); });
+
+$("#devModal")?.addEventListener("click", async e => {
+  const pb = e.target.closest("button[data-pause]");
+  if (!pb || !_editMac) return;
+  const val = pb.dataset.pause;
+  try {
+    if (val === "lift") {
+      await api(`/api/devices/${_editMac}/softcut`, {method: "POST", body: JSON.stringify({softcut: false})});
+      toast("Soft cut pause lifted");
+    } else {
+      await api(`/api/devices/${_editMac}/softcut`, {method: "POST", body: JSON.stringify({softcut: true, duration_min: val})});
+      toast(val === "morning" ? "Device paused until 6:00 AM" : `Device paused for ${val} min`);
+    }
+    pollDevices();
+  } catch (err) { toast("Failed: " + err.message); }
+});
+
+$("#devModalSave")?.addEventListener("click", async () => {
+  if (!_editMac) return;
+  try {
+    await api(`/api/devices/${_editMac}/profile`, {
+      method: "POST",
+      body: JSON.stringify({
+        nickname: $("#devNickInput").value.trim(),
+        category: $("#devCatInput").value,
+      }),
+    });
+    await api(`/api/devices/${_editMac}/schedule`, {
+      method: "POST",
+      body: JSON.stringify({
+        enabled: $("#devSchedOn").checked,
+        start: $("#devSchedStart").value || "22:00",
+        end: $("#devSchedEnd").value || "06:00",
+      }),
+    });
+    toast("Device settings saved");
+    closeDevModal();
+    pollDevices();
+  } catch (err) { toast("Failed: " + err.message); }
+});
+
+/* ------------------------------------- Shareable Voucher QR Card */
+let _qrShareText = "";
+function openVoucherQrModal(code) {
+  const v = (S.vouchers || []).find(x => x.code === code) || {code, quota_mb: 0, price_ngn: 0, validity_days: 0, note: ""};
+  const base = S.portalUrl || (location.origin + "/");
+  const url = `${base.replace(/\/$/, "")}/?code=${encodeURIComponent(v.code)}`;
+  $("#vQrCode").textContent = v.code;
+  const lines = [];
+  if (v.quota_mb) lines.push(`<b>Data:</b> ${fmtGB(v.quota_mb)}`);
+  if (v.validity_days) lines.push(`<b>Valid:</b> ${v.validity_days} day(s)`);
+  if (v.price_ngn) lines.push(`<b>Price:</b> ₦${Number(v.price_ngn).toLocaleString()}`);
+  if (v.note) lines.push(`<b>Plan:</b> ${esc(v.note)}`);
+  lines.push(`<span class="tagline">Connect to Wi-Fi &amp; scan QR or enter code at ${esc(base)}</span>`);
+  $("#vQrMeta").innerHTML = lines.join("<br>");
+  $("#vQrSvg").innerHTML = typeof window.oduQrSvg === "function" ? window.oduQrSvg(url, 176) : "";
+  const plainParts = [
+    `📶 *ODU Wi-Fi Voucher*`,
+    `Code: *${v.code}*`,
+    v.quota_mb ? `Data: ${fmtGB(v.quota_mb)}` : "",
+    v.validity_days ? `Validity: ${v.validity_days} day(s)` : "",
+    v.price_ngn ? `Price: ₦${Number(v.price_ngn).toLocaleString()}` : "",
+    `Claim link (on Wi-Fi): ${url}`,
+  ].filter(Boolean);
+  _qrShareText = plainParts.join("\n");
+  $("#vQrWa").href = "https://wa.me/?text=" + encodeURIComponent(_qrShareText);
+  $("#vQrModal").hidden = false;
+}
+function closeQrModal() { $("#vQrModal").hidden = true; }
+$("#vQrClose")?.addEventListener("click", closeQrModal);
+$("#vQrModal")?.addEventListener("click", e => { if (e.target === $("#vQrModal")) closeQrModal(); });
+$("#vQrCopyMsg")?.addEventListener("click", () => saveText2(_qrShareText, "Voucher message copied"));
+$("#vQrPrint")?.addEventListener("click", () => {
+  const w = window.open("", "_blank", "width=420,height=520");
+  if (!w) { window.print(); return; }
+  w.document.write(`<!doctype html><html><head><title>ODU Voucher</title><style>body{font-family:sans-serif;padding:24px;text-align:center}.code{font-family:monospace;font-size:28px;font-weight:700;letter-spacing:2px;margin:12px 0}</style></head><body><h2>ODU Wi-Fi Voucher</h2>${$("#vQrSvg").innerHTML}<div class="code">${esc($("#vQrCode").textContent)}</div><div>${$("#vQrMeta").innerHTML}</div><script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.close();
+});
+document.addEventListener("click", e => {
+  const qb = e.target.closest("button[data-vqr]");
+  if (qb) openVoucherQrModal(qb.dataset.vqr);
+});
+
+/* ------------------------------------ Signal Placement & Outages */
+let _sigFastTimer = null;
+function rsrpToPct(dbm) {
+  if (dbm == null || isNaN(dbm)) return 0;
+  return Math.max(0, Math.min(100, ((dbm - (-120)) / 60) * 100));
+}
+function fmtDurS(s) {
+  s = Math.max(0, Math.round(s || 0));
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+  return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+}
+async function pollSignal() {
+  try {
+    const d = await api("/api/signal?hours=24");
+    const c = d.current || {};
+    $("#sigRsrp").textContent = c.rsrp != null ? `${c.rsrp} dBm` : "—";
+    const qMap = {excellent: ["green", "Excellent"], good: ["green", "Good"], fair: ["yellow", "Fair"], poor: ["red", "Poor"], unknown: ["gray", "Waiting"]};
+    const [qCls, qLbl] = qMap[c.quality] || qMap.unknown;
+    $("#sigQualBadge").className = "badge " + qCls;
+    $("#sigQualBadge").textContent = qLbl;
+    $("#sigMeta").textContent = [c.net_type, c.operator, c.level != null ? `bars ${c.level}/5` : ""].filter(Boolean).join(" · ");
+    $("#sigFill").style.width = rsrpToPct(c.rsrp).toFixed(1) + "%";
+    const pm = $("#sigPeakMark");
+    if (d.peak_rsrp != null) {
+      pm.style.display = "block";
+      pm.style.left = `calc(${rsrpToPct(d.peak_rsrp).toFixed(1)}% - 2px)`;
+      $("#sigPeakVal").textContent = `${d.peak_rsrp} dBm`;
+    } else {
+      pm.style.display = "none";
+      $("#sigPeakVal").textContent = "—";
+    }
+    $("#sigSinr").textContent = c.sinr != null ? `${c.sinr} dB` : "—";
+    $("#sigRsrq").textContent = c.rsrq != null ? `${c.rsrq} dB` : "—";
+    $("#sigUptime").textContent = `${(d.uptime_24h ?? 100).toFixed(2)}%`;
+    $("#sigTip").textContent = c.tip || "";
+
+    const series = (d.series || []).filter(r => r.rsrp != null).map(r => ({
+      ts: r.ts, v: Math.max(0, r.rsrp + 130), label: fmtT(r.ts),
+    }));
+    chart($("#sigChart"), {
+      type: "line", series, unit: "dBm", height: 190, color: "#10b981",
+      fmt: v => (v - 130).toFixed(0) + " dBm",
+    });
+
+    const outs = d.outages || [];
+    $("#outageCountTag").textContent = `${outs.length} drop(s)`;
+    $("#outageTable tbody").innerHTML = outs.map(o => `<tr>
+      <td>${fmtDT(o.started_at)}</td>
+      <td class="mono">${fmtDurS(o.duration_s)}</td>
+      <td>${esc(o.reason || "Connection lost")}</td>
+      <td>${o.ongoing ? '<span class="badge red">ongoing</span>' : '<span class="badge green">recovered</span>'}</td>
+    </tr>`).join("") || '<tr><td colspan="4"><div class="empty">no outages recorded — 100% solid link</div></td></tr>';
+  } catch { /* transient */ }
+}
+
+$("#btnSigPeakReset")?.addEventListener("click", async () => {
+  try { await api("/api/signal/peak/reset", {method: "POST"}); toast("Peak hold reset"); pollSignal(); }
+  catch (err) { toast("Failed: " + err.message); }
+});
+$("#sigFastAlign")?.addEventListener("change", e => {
+  if (_sigFastTimer) { clearInterval(_sigFastTimer); _sigFastTimer = null; }
+  if (e.target.checked) {
+    pollSignal();
+    _sigFastTimer = setInterval(() => {
+      if (!document.hidden && visibleTabIs("signal")) pollSignal();
+    }, 2000);
+    toast("Live 2s alignment mode ON");
+  }
+});
+
+
+/* ------------------------------------------- PC In-App Auto-Updater */
+let _updPollTmr = null;
+async function runInAppUpdate(opts) {
+  const { btn, statusEl, progWrap, progBar, spinBar } = opts;
+  if (btn) btn.disabled = true;
+  if (spinBar) spinBar.hidden = true;
+  if (progWrap) progWrap.hidden = false;
+  if (progBar) progBar.style.width = "4%";
+  if (statusEl) statusEl.textContent = "Starting download…";
+  try {
+    const start = await fetch("/api/update/install", { method: "POST" });
+    const sd = await start.json().catch(() => ({}));
+    if (!start.ok || !sd.ok) {
+      if (statusEl) statusEl.textContent = sd.error || "Could not start update";
+      if (btn) btn.disabled = false;
+      return;
+    }
+    if (_updPollTmr) clearInterval(_updPollTmr);
+    _updPollTmr = setInterval(async () => {
+      try {
+        const r = await fetch("/api/update/status");
+        const st = await r.json();
+        if (progBar) progBar.style.width = Math.max(4, st.progress || 0) + "%";
+        if (st.state === "downloading") {
+          const mb = st.total_mb ? ` (${st.downloaded_mb} / ${st.total_mb} MB)` : "";
+          if (statusEl) statusEl.textContent = `Downloading ${st.asset || "update"}… ${st.progress || 0}%${mb}`;
+        } else if (st.state === "launching" || st.state === "done") {
+          clearInterval(_updPollTmr);
+          if (statusEl) statusEl.textContent = st.message || "Installer launched!";
+          if (btn) { btn.textContent = "✓ Installer launched"; btn.disabled = true; }
+          toast(st.message || "Update installer launched");
+        } else if (st.state === "error") {
+          clearInterval(_updPollTmr);
+          if (statusEl) statusEl.textContent = st.error || st.message || "Update failed";
+          if (btn) btn.disabled = false;
+        }
+      } catch { /* transient */ }
+    }, 600);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "Network error: " + err.message;
+    if (btn) btn.disabled = false;
+  }
+}
+
+$("#updAutoBtn")?.addEventListener("click", () => runInAppUpdate({
+  btn: $("#updAutoBtn"),
+  statusEl: $("#updStatus"),
+  progWrap: $("#updProgWrap"),
+  progBar: $("#updProgBar"),
+  spinBar: $("#updSpinBar"),
+}));
+
+async function checkSettingsUpdate(manual) {
+  const btn = $("#btnSetUpdCheck"), inst = $("#btnSetUpdInstall");
+  const txt = $("#setUpdText"), bdg = $("#setUpdBadge");
+  if (btn && manual) btn.disabled = true;
+  try {
+    const r = await fetch("/api/update/latest");
+    const d = await r.json();
+    if (bdg) {
+      bdg.textContent = d.update_available
+        ? `v${d.current_version} → v${d.latest_version}`
+        : `v${d.current_version} · up to date`;
+      bdg.className = "badge " + (d.update_available ? "yellow" : "green");
+    }
+    if (d.update_available) {
+      if (txt) txt.textContent = `ODU Tracker v${d.latest_version} is available (${d.asset_name}${d.size_mb ? ", " + d.size_mb + " MB" : ""}). Click below to download and install in-app.`;
+      if (inst) inst.hidden = !d.can_install_in_app;
+    } else {
+      if (txt) txt.textContent = d.error ? `Could not reach GitHub (${d.error}).` : `You're running the latest version (v${d.current_version}).`;
+      if (inst) inst.hidden = true;
+    }
+  } catch {
+    if (txt && manual) txt.textContent = "Could not check for updates (offline).";
+  }
+  if (btn && manual) btn.disabled = false;
+}
+$("#btnSetUpdCheck")?.addEventListener("click", () => checkSettingsUpdate(true));
+$("#btnSetUpdInstall")?.addEventListener("click", () => runInAppUpdate({
+  btn: $("#btnSetUpdInstall"),
+  statusEl: $("#setUpdText"),
+  progWrap: $("#setUpdProgWrap"),
+  progBar: $("#setUpdProgBar"),
+}));

@@ -108,6 +108,14 @@ def init():
         stmt = stmt.strip()
         if stmt:
             store.exec(stmt)
+    for col_sql in (
+        "ALTER TABLE vouchers ADD COLUMN price_ngn INTEGER DEFAULT 0",
+        "ALTER TABLE vouchers ADD COLUMN validity_days INTEGER DEFAULT 0",
+    ):
+        try:
+            store.exec(col_sql)
+        except Exception:
+            pass  # column already exists
 
 
 # --------------------------------------------------------------- codes
@@ -115,20 +123,23 @@ def random_code(length: int = CODE_LEN) -> str:
     return "".join(secrets.choice(_ALPHABET) for _ in range(length))
 
 
-def generate(count: int = 1, quota_mb: int = 20480, note: str = "") -> list:
+def generate(count: int = 1, quota_mb: int = 20480, note: str = "",
+             price_ngn: int = 0, validity_days: int = 0) -> list:
     """Create `count` fresh voucher codes (quota in MB; 20480 = 20 GB)."""
     count = max(1, min(100, int(count)))
     quota_mb = max(1, int(quota_mb))
     note = (note or "")[:120]
+    price_ngn = max(0, int(price_ngn or 0))
+    validity_days = max(0, min(3650, int(validity_days or 0)))
     out = []
     for _ in range(count):
         for _attempt in range(20):
             code = random_code()
             try:
                 store.exec(
-                    "INSERT INTO vouchers(code, quota_mb, note, created_at) "
-                    "VALUES(?,?,?,?)",
-                    (code, quota_mb, note, store.now()))
+                    "INSERT INTO vouchers(code, quota_mb, note, created_at, price_ngn, validity_days) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (code, quota_mb, note, store.now(), price_ngn, validity_days))
                 out.append(code)
                 break
             except Exception:
@@ -203,15 +214,20 @@ def clear_all(router=None) -> dict:
 def list_vouchers(limit: int = 200) -> list:
     rows = store.q(
         """SELECT v.code, v.quota_mb, v.note, v.created_at, v.revoked,
+                  COALESCE(v.price_ngn, 0) AS price_ngn,
+                  COALESCE(v.validity_days, 0) AS validity_days,
                   c.mac AS claim_mac, c.ip AS claim_ip, c.claimed_at
            FROM vouchers v LEFT JOIN voucher_claims c ON c.code = v.code
            ORDER BY v.created_at DESC LIMIT ?""", (limit,))
     cutoff = _claim_cutoff()
+    now_ts = store.now()
     out = []
     for r in rows:
+        vdays = int(r["validity_days"] or 0)
+        v_cutoff = (now_ts - vdays * 86400) if vdays > 0 else cutoff
         if r["revoked"]:
             status = "revoked"
-        elif r["claim_mac"] and cutoff and (r["claimed_at"] or 0) < cutoff:
+        elif r["claim_mac"] and v_cutoff and (r["claimed_at"] or 0) < v_cutoff:
             status = "expired"
         elif r["claim_mac"]:
             status = "claimed"
@@ -220,10 +236,36 @@ def list_vouchers(limit: int = 200) -> list:
         out.append({
             "code": r["code"], "quota_mb": r["quota_mb"], "note": r["note"],
             "created_at": r["created_at"], "status": status,
+            "price_ngn": int(r["price_ngn"] or 0),
+            "validity_days": vdays,
             "mac": r["claim_mac"], "ip": r["claim_ip"],
             "claimed_at": r["claimed_at"],
         })
     return out
+
+
+def revenue_summary() -> dict:
+    """Summarize NGN sales from claimed (non-revoked) vouchers."""
+    import datetime as _dt
+    today = _dt.date.today()
+    day_ts = int(_dt.datetime(today.year, today.month, today.day).timestamp())
+    month_ts = int(_dt.datetime(today.year, today.month, 1).timestamp())
+    rows = store.q(
+        """SELECT COALESCE(v.price_ngn, 0) AS price_ngn, c.claimed_at
+           FROM vouchers v JOIN voucher_claims c ON c.code = v.code
+           WHERE v.revoked = 0""")
+    total = sum(int(r["price_ngn"] or 0) for r in rows)
+    month = sum(int(r["price_ngn"] or 0) for r in rows if (r["claimed_at"] or 0) >= month_ts)
+    today_sum = sum(int(r["price_ngn"] or 0) for r in rows if (r["claimed_at"] or 0) >= day_ts)
+    active = store.q("SELECT COUNT(*) AS n FROM vouchers v LEFT JOIN voucher_claims c ON c.code=v.code "
+                     "WHERE v.revoked=0 AND c.code IS NULL", fetch="one")
+    return {
+        "total_ngn": total,
+        "month_ngn": month,
+        "today_ngn": today_sum,
+        "sold_count": len(rows),
+        "active_count": int((active or {}).get("n") or 0),
+    }
 
 
 # ------------------------------------------------------------- validity

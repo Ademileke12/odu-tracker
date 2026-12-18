@@ -131,6 +131,9 @@ class Poller:
         self.current_rate = None        # last interval's Mbps
         # portal-aware soft cut: was the hijack path fully up last poll?
         self._soft_prev = False
+        # signal & outage tracking
+        self._last_sig_ts = 0
+        self._peak_rsrp = None
 
     # ------------------------------------------------------------- controls
     def start(self):
@@ -204,6 +207,10 @@ class Poller:
             except Exception:
                 traceback.print_exc()
                 self.router.logged_in = False
+                try:
+                    store.record_outage_state(False, "Router unreachable")
+                except Exception:
+                    pass
                 time.sleep(10)
             time.sleep(1)
 
@@ -244,6 +251,10 @@ class Poller:
             self._check_flow_regression(now_ts, usage)
             self._track_rate(now_ts, usage)
             self._meter_devices(now_ts, usage, seen_now)
+            self._check_budget_alerts(usage)
+
+        # signal logging + WAN outage tracking
+        self._track_signal_and_outage(now_ts, snap)
 
         # portal-aware soft cut: the moment the hijack path is fully up,
         # re-admit devices still held by a stale cmd278 deny so they can
@@ -262,6 +273,75 @@ class Poller:
         if self.cfg.get("portal_enforced") and self.feat("portal"):
             self._repoint_dns_if_drifted()
         self.last_fast = snap
+
+    def _track_signal_and_outage(self, now_ts, snap):
+        """Log signal metrics (RSRP/RSRQ/SINR) and detect WAN dropouts."""
+        try:
+            net = snap.get("network") or {}
+            hi = snap.get("home_info") or {}
+            def _num(v):
+                try:
+                    s = str(v).replace("dBm", "").replace("dB", "").strip()
+                    return float(s) if s not in ("", "--", "None", "N/A") else None
+                except Exception:
+                    return None
+            rsrp = _num(net.get("rsrp") or net.get("lte_rsrp") or net.get("nr_rsrp") or hi.get("rsrp"))
+            rsrq = _num(net.get("rsrq") or net.get("lte_rsrq") or net.get("nr_rsrq") or hi.get("rsrq"))
+            sinr = _num(net.get("sinr") or net.get("lte_sinr") or net.get("nr_sinr") or hi.get("sinr"))
+            lvl = _num(net.get("signal_level") or net.get("signal") or hi.get("signal_level"))
+            ntype = str(net.get("network_type_str") or net.get("network_type") or hi.get("network_type") or "")
+            if rsrp is not None and (self._peak_rsrp is None or rsrp > self._peak_rsrp):
+                self._peak_rsrp = rsrp
+            if (rsrp is not None or lvl is not None) and (now_ts - self._last_sig_ts >= 60):
+                store.add_signal_sample(now_ts, rsrp, rsrq, sinr,
+                                        int(lvl) if lvl is not None else None, ntype)
+                self._last_sig_ts = now_ts
+            wan_ip = str(hi.get("wan_ip") or hi.get("wan_ip_addr") or "").strip()
+            has_wan = bool(wan_ip and wan_ip not in ("0.0.0.0", "--", "N/A")) or bool(ntype and ntype.lower() not in ("no service", "none", "offline"))
+            store.record_outage_state(has_wan, "" if has_wan else "WAN link / mobile signal lost")
+        except Exception:
+            pass
+
+    def _check_budget_alerts(self, usage):
+        """Fire data budget threshold (50/75/90%) and daily spike alerts once per cycle/day."""
+        try:
+            used_gb = float(usage.get("used") or 0)
+            router_plan = usage.get("total")
+            # compute today's usage delta
+            ds = store.day_start()
+            rows = store.q("SELECT used, unit FROM usage_samples WHERE ts>=? ORDER BY ts", (ds,))
+            day_gb = 0.0
+            if len(rows) >= 2 and rows[-1]["unit"] == rows[0]["unit"]:
+                day_gb = max(0.0, float(rows[-1]["used"] or 0) - float(rows[0]["used"] or 0))
+            fc = store.compute_budget_forecast(used_gb=used_gb, day_used_gb=day_gb, router_plan_gb=router_plan)
+            cfg = store.budget_config()
+            fired = dict(cfg.get("fired") or {})
+            if fired.get("period") != fc["period_key"]:
+                fired = {"period": fc["period_key"], "pcts": [], "spike_day": ""}
+            changed = False
+            if fc["pct_used"] is not None:
+                for thr in fc["thresholds"]:
+                    if fc["pct_used"] >= thr and thr not in fired["pcts"]:
+                        fired["pcts"].append(thr)
+                        changed = True
+                        lvl = "danger" if thr >= 90 else "warning"
+                        store.add_alert(
+                            lvl,
+                            f"Data budget reached {thr}%",
+                            f"{fc['used_gb']:.1f} GB of {fc['plan_gb']:.0f} GB used "
+                            f"(pace: {fc['daily_avg_gb']:.1f} GB/day)")
+            today_key = time.strftime("%Y-%m-%d")
+            if fc["daily_spike_gb"] > 0 and day_gb >= fc["daily_spike_gb"] and fired.get("spike_day") != today_key:
+                fired["spike_day"] = today_key
+                changed = True
+                store.add_alert(
+                    "warning",
+                    "Daily data spike alert",
+                    f"Today's usage reached {day_gb:.2f} GB (limit: {fc['daily_spike_gb']:.1f} GB/day)")
+            if changed:
+                store.set_budget_config({"fired": fired})
+        except Exception:
+            pass
 
     def _meter_devices(self, ts, usage, seen_now):
         """Time-share per-device metering from the shared counter (voucher.py).
