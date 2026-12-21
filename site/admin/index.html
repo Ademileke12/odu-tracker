@@ -22,8 +22,17 @@ h1{font-family:var(--display);font-size:clamp(28px,5vw,44px);letter-spacing:.5px
 .sub{font-family:var(--mono);font-size:12px;color:var(--mut);margin-bottom:28px}
 .card{background:var(--panel);border:1.5px solid var(--ink);border-radius:14px;padding:26px;width:100%;max-width:520px;box-shadow:6px 6px 0 rgba(10,10,10,.12)}
 label{display:block;font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
-input[type=password]{width:100%;padding:13px 14px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;font-family:var(--mono);font-size:15px;outline:none}
-input[type=password]:focus{box-shadow:0 0 0 3px var(--amber)}
+input[type=password],input[type=text]{width:100%;padding:13px 14px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;font-family:var(--mono);font-size:15px;outline:none}
+input[type=password]:focus,input[type=text]:focus{box-shadow:0 0 0 3px var(--amber)}
+.unlock-box{background:var(--panel);border:1.5px solid var(--ink);border-radius:14px;padding:22px;margin-bottom:26px;box-shadow:5px 5px 0 rgba(10,10,10,.1)}
+.unlock-row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.unlock-row input{flex:1;min-width:220px;text-transform:uppercase}
+.unlock-row button{margin-top:0;width:auto;padding:12px 22px;font-size:15px}
+.unlock-out{margin-top:16px;padding:16px;background:#fff;border:1.5px solid var(--ink);border-radius:10px}
+.unlock-code{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:1.4px;color:var(--ink);margin:6px 0 12px;word-break:break-all}
+.unlock-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.unlock-acts button{margin-top:0;width:auto;padding:9px 16px;font-size:13px}
+.unlock-meta{font-family:var(--mono);font-size:11.5px;color:var(--mut);margin-top:8px;line-height:1.55}
 button{margin-top:16px;width:100%;padding:13px;border:1.5px solid var(--ink);border-radius:9px;background:var(--ink);color:var(--paper);font-family:var(--display);font-size:17px;letter-spacing:1px;cursor:pointer}
 button:hover{background:#26251f}
 button.ghost{background:transparent;color:var(--ink);width:auto;padding:8px 16px;font-size:13px}
@@ -72,6 +81,26 @@ footer{margin-top:34px;font-family:var(--mono);font-size:11px;color:var(--mut)}
     <button class="ghost" id="logoutBtn">Log out</button>
   </div>
 
+  <div class="unlock-box">
+    <p class="sec" style="margin-top:0">Live unlock code generator (paid customers)</p>
+    <form id="unlockForm" autocomplete="off">
+      <div class="unlock-row">
+        <input type="text" id="uDevInput" placeholder="ODU-91A6-98B1-31F3" spellcheck="false" required>
+        <button type="submit" id="uGenBtn">GENERATE CODE</button>
+      </div>
+      <p class="err" id="uErr"></p>
+    </form>
+    <div id="uOut" class="unlock-out hidden">
+      <div style="font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--mut)">App Unlock Code (paste in ACTIVATE)</div>
+      <div class="unlock-code" id="uAppCode">…</div>
+      <div class="unlock-acts">
+        <button type="button" id="uCopyCode">COPY CODE</button>
+        <button type="button" class="ghost" id="uCopyReply">COPY REPLY MESSAGE</button>
+      </div>
+      <div class="unlock-meta" id="uMeta"></div>
+    </div>
+  </div>
+
   <div class="grid">
     <div class="kpi"><div class="n" id="kDownloads">…</div><div class="l">Total downloads (GitHub, all-time)</div></div>
     <div class="kpi"><div class="n" id="kViews">…</div><div class="l">Page views (tracked)</div></div>
@@ -118,7 +147,45 @@ $('#loginForm').addEventListener('submit', async (e) => {
     await api('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ password: $('#pw').value }) });
     $('#pw').value = '';
-    load();
+    let _lastUnlock = null;
+$('#unlockForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#uErr').textContent = '';
+  const dev = $('#uDevInput').value.trim().toUpperCase();
+  const btn = $('#uGenBtn');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_code: dev }),
+    });
+    _lastUnlock = d;
+    $('#uAppCode').textContent = d.app_code;
+    $('#uMeta').textContent = `Device: ${d.device_code} · Legacy voucher add-on code: ${d.voucher_code}`;
+    $('#uOut').classList.remove('hidden');
+  } catch (err) {
+    let msg = 'Failed to generate code';
+    try { msg = JSON.parse(err.message).error || msg; } catch {}
+    $('#uErr').textContent = msg;
+    $('#uOut').classList.add('hidden');
+  }
+  btn.disabled = false;
+});
+$('#uCopyCode').addEventListener('click', () => {
+  if (!_lastUnlock) return;
+  navigator.clipboard.writeText(_lastUnlock.app_code);
+  $('#uCopyCode').textContent = 'COPIED ✓';
+  setTimeout(() => ($('#uCopyCode').textContent = 'COPY CODE'), 1800);
+});
+$('#uCopyReply').addEventListener('click', () => {
+  if (!_lastUnlock) return;
+  navigator.clipboard.writeText(_lastUnlock.reply_template);
+  $('#uCopyReply').textContent = 'REPLY COPIED ✓';
+  setTimeout(() => ($('#uCopyReply').textContent = 'COPY REPLY MESSAGE'), 1800);
+});
+
+load();
   } catch { $('#loginErr').textContent = 'wrong password (attempts are limited)'; }
 });
 
@@ -162,6 +229,44 @@ async function load() {
 }
 
 /* already has a session? skip straight to stats */
+let _lastUnlock = null;
+$('#unlockForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#uErr').textContent = '';
+  const dev = $('#uDevInput').value.trim().toUpperCase();
+  const btn = $('#uGenBtn');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_code: dev }),
+    });
+    _lastUnlock = d;
+    $('#uAppCode').textContent = d.app_code;
+    $('#uMeta').textContent = `Device: ${d.device_code} · Legacy voucher add-on code: ${d.voucher_code}`;
+    $('#uOut').classList.remove('hidden');
+  } catch (err) {
+    let msg = 'Failed to generate code';
+    try { msg = JSON.parse(err.message).error || msg; } catch {}
+    $('#uErr').textContent = msg;
+    $('#uOut').classList.add('hidden');
+  }
+  btn.disabled = false;
+});
+$('#uCopyCode').addEventListener('click', () => {
+  if (!_lastUnlock) return;
+  navigator.clipboard.writeText(_lastUnlock.app_code);
+  $('#uCopyCode').textContent = 'COPIED ✓';
+  setTimeout(() => ($('#uCopyCode').textContent = 'COPY CODE'), 1800);
+});
+$('#uCopyReply').addEventListener('click', () => {
+  if (!_lastUnlock) return;
+  navigator.clipboard.writeText(_lastUnlock.reply_template);
+  $('#uCopyReply').textContent = 'REPLY COPIED ✓';
+  setTimeout(() => ($('#uCopyReply').textContent = 'COPY REPLY MESSAGE'), 1800);
+});
+
 load();
 </script>
 </body>
