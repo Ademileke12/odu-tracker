@@ -740,12 +740,43 @@ function paintTrialChip() {
 
 $('#trialChip').addEventListener('click', () => showPay(trialState));
 
+function savePendingRef(ref) {
+  payPendingRef = ref || '';
+  try {
+    if (ref) {
+      localStorage.setItem('odu.pay_ref', ref);
+      localStorage.setItem('odu.pay_ref_ts', String(Date.now()));
+    } else {
+      localStorage.removeItem('odu.pay_ref');
+      localStorage.removeItem('odu.pay_ref_ts');
+    }
+  } catch { /* private mode */ }
+}
+function loadPendingRef() {
+  try {
+    const ref = localStorage.getItem('odu.pay_ref') || '';
+    const ts = Number(localStorage.getItem('odu.pay_ref_ts') || 0);
+    if (ref && ts && (Date.now() - ts) < 86400000) return ref;
+  } catch { /* ignore */ }
+  return '';
+}
+
 async function loadPayInfo() {
   try {
     const d = await api('/api/applicense');
     payInfo = d;
     $('#payDevCode').textContent = d.device_code || '…';
-    if (d.paid) renderPayDone(d);
+    if (d.paid) {
+      savePendingRef('');
+      renderPayDone(d);
+      return;
+    }
+    const savedRef = loadPendingRef();
+    if (savedRef) {
+      payPendingRef = savedRef;
+      $('#payVerify').hidden = false;
+      verifyPay(savedRef, true);
+    }
   } catch { $('#payErr').textContent = 'licensing service unreachable - retry shortly'; }
 }
 
@@ -773,6 +804,7 @@ function startPayDeck() {
 
 function renderPayDone(d) {
   if (payDeckTmr) { clearInterval(payDeckTmr); payDeckTmr = null; }
+  savePendingRef('');
   $('#payStep').style.display = 'none';
   $('#payDone').style.display = 'flex';
   $('#doneDevCode').textContent = (d && (d.unlock_code || d.device_code)) || '…';
@@ -788,30 +820,57 @@ function loadPaystack(cb) {
   document.head.appendChild(s);
 }
 
-async function verifyPay(ref, quiet) {
+let payVerifying = false;
+async function verifyPay(ref, quiet, attempt) {
+  ref = ref || payPendingRef || loadPendingRef();
+  attempt = attempt || 1;
   if (!ref) {
     $('#payErr').textContent = 'missing payment reference - tap “I\'VE PAID” to retry';
     return;
   }
+  if (payDone || (payVerifying && attempt === 1)) return;
+  payVerifying = true;
   const err = $('#payErr'), btn = $('#payBtn');
-  err.textContent = 'confirming your payment with Paystack…';
+  err.textContent = attempt > 1
+    ? `confirming your payment with Paystack… (${attempt}/5)`
+    : 'confirming your payment with Paystack…';
   btn.disabled = true;
   try {
     const d = await api('/api/applicense/verify', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reference: ref }) });
     payDone = true;
+    payVerifying = false;
+    savePendingRef('');
     renderPayDone(d);
+    return;
   } catch (e) {
     const msg = (e && e.message) || 'verification failed - try again';
-    // a bank transfer may still be settling when the popup closed: the
-    // quiet path (auto-retry from onClose) gets a gentle hint instead of
-    // a scary error - the charge might just need a few more seconds
-    err.textContent = (quiet && /ongoing|not confirmed|failed|not found/i.test(msg))
+    const settling = /ongoing|pending|processing|not confirmed|unsettled|abandoned|not found/i.test(msg);
+    if (settling && attempt < 5 && !payDone) {
+      err.textContent = `waiting for bank transfer confirmation… (${attempt}/5)`;
+      setTimeout(() => verifyPay(ref, quiet, attempt + 1), 3500);
+      return;
+    }
+    payVerifying = false;
+    err.textContent = (quiet && settling)
       ? 'not confirmed yet - if your transfer went through, wait a few seconds and tap “I\'VE PAID”'
       : msg;
-  } finally { btn.disabled = false; }
+  } finally {
+    if (!payVerifying) btn.disabled = false;
+  }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !payDone && $('#pay').style.display === 'flex') {
+    const ref = payPendingRef || loadPendingRef();
+    if (ref) {
+      payPendingRef = ref;
+      $('#payVerify').hidden = false;
+      verifyPay(ref, true);
+    }
+  }
+});
 
 $('#payBtn').addEventListener('click', () => {
   const err = $('#payErr');
@@ -823,12 +882,17 @@ $('#payBtn').addEventListener('click', () => {
   }
   const email = $('#payEmail').value.trim() || 'customer@odutracker.app';
   loadPaystack(() => {
-    // one reference generated HERE, before the popup opens: whatever the
-    // popup reports (or fails to report) we can always verify this one
+    // Persist reference BEFORE opening Paystack so switching to a bank app
+    // on Android never loses it if WebView reloads in the background.
     const ref = 'OT' + Date.now() + Math.floor(Math.random() * 9000 + 1000);
-    payPendingRef = ref;
+    savePendingRef(ref);
     payDone = false;
     $('#payVerify').hidden = false;
+    const onPaid = (r) => {
+      const paidRef = (r && (r.reference || r.trxref)) || ref;
+      savePendingRef(paidRef);
+      verifyPay(paidRef, false);
+    };
     const handler = window.PaystackPop.setup({
       key: pk,
       email: email,
@@ -836,9 +900,8 @@ $('#payBtn').addEventListener('click', () => {
       currency: 'NGN',
       ref: ref,
       label: 'ODU Tracker - lifetime unlock',
-      onSuccess: (r) => verifyPay((r && (r.reference || r.trxref)) || ref),
-      // bank transfers often settle exactly as the popup closes - check
-      // our pending reference anyway; harmless if the charge never happened
+      callback: onPaid,    // Paystack Inline v1 success callback
+      onSuccess: onPaid,   // Paystack Inline v2 compatibility
       onClose: () => { if (!payDone && payPendingRef) verifyPay(payPendingRef, true); },
     });
     handler.openIframe();
@@ -847,7 +910,10 @@ $('#payBtn').addEventListener('click', () => {
 
 // manual escape hatch: "I've paid, why no code?" - re-verify the last ref
 $('#payVerify').addEventListener('click', () => {
-  if (payPendingRef) verifyPay(payPendingRef);
+  const ref = payPendingRef || loadPendingRef();
+  if (ref) { payPendingRef = ref; verifyPay(ref, false); }
+  else $('#payErr').textContent = 'no payment found yet - tap PAY first';
+});
   else $('#payErr').textContent = 'no payment found yet - tap PAY first';
 });
 

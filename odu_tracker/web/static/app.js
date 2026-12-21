@@ -724,8 +724,15 @@ $("#payBtn").onclick = () => {
     // popup reports (or fails to report) we can always verify this one
     const ref = "OT" + Date.now() + Math.floor(Math.random() * 9000 + 1000);
     payPendingRef = ref;
+    try { localStorage.setItem("odu.pay_ref", ref); } catch {}
     payDone = false;
     $("#payVerify").hidden = false;
+    const onPaid = (res) => {
+      const paidRef = (res && (res.reference || res.trxref)) || ref;
+      payPendingRef = paidRef;
+      try { localStorage.setItem("odu.pay_ref", paidRef); } catch {}
+      verifyPay(paidRef);
+    };
     const handler = window.PaystackPop.setup({
       key: pk,
       email: email,
@@ -733,12 +740,9 @@ $("#payBtn").onclick = () => {
       currency: "NGN",
       ref: ref,
       label: "ODU Tracker - lifetime unlock",
-      onSuccess: (res) => {
-        verifyPay((res && (res.reference || res.trxref)) || ref);
-      },
+      callback: onPaid,     // Paystack Inline v1 success callback
+      onSuccess: onPaid,    // Paystack Inline v2 compatibility
       onClose: () => {
-        // bank transfers often settle exactly as the popup closes - check
-        // our pending reference anyway; harmless if the charge never happened
         if (!payDone && payPendingRef) verifyPay(payPendingRef, true);
       },
     });
@@ -748,7 +752,8 @@ $("#payBtn").onclick = () => {
 
 // manual escape hatch: "I've paid, why no code?" - re-verify the last ref
 $("#payVerify").onclick = () => {
-  if (payPendingRef) verifyPay(payPendingRef);
+  const ref = payPendingRef || (localStorage.getItem("odu.pay_ref") || "");
+  if (ref) { payPendingRef = ref; verifyPay(ref); }
   else $("#payErr").textContent = "no payment found yet - tap PAY first";
 };
 

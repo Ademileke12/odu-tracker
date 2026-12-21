@@ -30,6 +30,8 @@ Where the keys live
 import json
 import os
 import re
+import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -76,11 +78,34 @@ def configured(cfg) -> dict:
     }
 
 
-def _get(url: str, headers: dict, timeout: float = 12.0) -> dict:
+def _ssl_context():
+    """Explicit certifi CA bundle so Android/frozen OpenSSL never fails TLS."""
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            return ssl.create_default_context(cafile=ca)
+    except Exception:
+        pass
+    return ssl.create_default_context()
+
+
+def _get(url: str, headers: dict, timeout: float = 15.0) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT,
                                                **headers})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+    ctx = _ssl_context()
+    last_exc = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError:
+            raise
+        except Exception as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(1.0)
+    raise last_exc
 
 
 def verify(cfg, reference: str):
