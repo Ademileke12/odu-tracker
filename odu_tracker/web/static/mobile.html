@@ -920,8 +920,6 @@ $('#payVerify').addEventListener('click', () => {
   if (ref) { payPendingRef = ref; verifyPay(ref, false); }
   else $('#payErr').textContent = 'no payment found yet - tap PAY first';
 });
-  else $('#payErr').textContent = 'no payment found yet - tap PAY first';
-});
 
 $('#payActivate').addEventListener('click', async () => {
   const err = $('#actErr'), btn = $('#payActivate');
@@ -951,20 +949,41 @@ $('#doneCopy').addEventListener('click', () => {
 $('#doneGo').addEventListener('click', () => { hidePay(); location.reload(); });
 $('#loginBtn').addEventListener('click', doLogin);
 $('#pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+let loginBusy = false;
 async function doLogin() {
+  if (loginBusy) return;
   const pw = $('#pw').value;
-  if (!pw) return;
+  if (!pw) { $('#loginErr').textContent = 'enter your router admin password'; return; }
+  loginBusy = true;
+  const btn = $('#loginBtn');
+  btn.disabled = true;
   $('#loginErr').textContent = '';
-  $('#loginBtn').innerHTML = '<span class="spin"></span>';
+  btn.innerHTML = '<span class="spin"></span>';
   try {
-    await api('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: pw, remember: true }) });
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw, remember: true }),
+    });
+    let body = {};
+    try { body = await r.json(); } catch { /* ignore */ }
+    if (!r.ok) {
+      $('#loginErr').textContent = (body && body.error) || (r.status === 401 ? 'wrong password' : 'login failed (HTTP ' + r.status + ')');
+      return;
+    }
+    if (body && body.features) {
+      S.feat = Object.assign({ zlt: true, vouchers: true, portal: true }, body.features);
+    }
     $('#pw').value = '';
     hideLogin();
-    refresh();
+    startDashboard();
   } catch (e) {
-    $('#loginErr').textContent = e === 401 ? 'wrong password' : 'engine not reachable yet, retry shortly';
-  } finally { $('#loginBtn').textContent = 'SIGN IN'; }
+    $('#loginErr').textContent = 'engine not reachable yet, retry shortly';
+  } finally {
+    loginBusy = false;
+    btn.disabled = false;
+    btn.textContent = 'SIGN IN';
+  }
 }
 
 /* ------------------------------------------------------- status poll */
@@ -1409,6 +1428,28 @@ $('#resetBtn').addEventListener('click', () => {
   });
 });
 
+let _dashStarted = false;
+async function startDashboard() {
+  const want = new URLSearchParams(location.search).get('tab');
+  if (want && $('#v-' + want)) openTab(want);   // deep link, e.g. /mobile?tab=dev
+  refresh();
+  loadUsage(true);
+  refreshDevices();
+  refreshAlerts();
+  renderMore();
+  try { const s = await api('/api/speedtest'); if (s.down_mbps) {
+    $('#spdDown').innerHTML = s.down_mbps.toFixed(1) + '<small> Mbps</small>';
+    renderSpeedHist(s);
+  } } catch { /* ok */ }
+  if (!_dashStarted) {
+    _dashStarted = true;
+    setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 12000);
+    addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refresh();
+    });
+  }
+}
+
 /* ------------------------------------------------------- boot */
 (async () => {
   let m = {};
@@ -1421,28 +1462,11 @@ $('#resetBtn').addEventListener('click', () => {
   if (!m.paid && !(trial && trial.active)) { showPay(trial); return; }
   hidePay();
   updateTrialChip(trial, m.paid);
-  // router capability flags: on a FibreX/ZTE gateway there is no cmd 278
-  // MAC gate and no captive portal, so the enforcement buttons are hidden
-  // instead of failing every tap (see odu_tracker/web/app.py _no_feat).
   S.feat = Object.assign({ zlt: true, vouchers: true, portal: true },
                          m.features || {});
   if (!m.authed) { showLogin(); return; }
   hideLogin();
-  const want = new URLSearchParams(location.search).get('tab');
-  if (want && $('#v-' + want)) openTab(want);   // deep link, e.g. /mobile?tab=dev
-  refresh();
-  loadUsage(true);
-  refreshDevices();
-  refreshAlerts();
-  renderMore();
-  try { const s = await api('/api/speedtest'); if (s.down_mbps) {
-    $('#spdDown').innerHTML = s.down_mbps.toFixed(1) + '<small> Mbps</small>';
-    renderSpeedHist(s);
-  } } catch { /* ok */ }
-  setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 12000);
-  addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refresh();
-  });
+  startDashboard();
 })();
 </script>
 </body>
