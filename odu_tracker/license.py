@@ -55,8 +55,11 @@ CFG_KEY = "voucher_license"
 # update_gate() below). NOTE: must track the DEFAULT branch name; `main`
 # 404'd here for the whole v1.4.x era, so the switch never actually reach
 # installs in the field.
-SWITCH_URL = ("https://raw.githubusercontent.com/Ademileke12/odu-tracker/"
-              "master/site/voucher-switch.json")
+SWITCH_URLS = (
+    "https://odu-tracker-site.vercel.app/voucher-switch.json",
+    "https://raw.githubusercontent.com/Ademileke12/odu-tracker/master/site/voucher-switch.json",
+)
+SWITCH_URL = SWITCH_URLS[0]
 SWITCH_CFG_KEY = "voucher_switch"
 # The update button must land on OUR download section, never on a GitHub
 # page - users should not be routed to the repo to fetch an installer.
@@ -216,29 +219,55 @@ def update_gate(cfg) -> dict:
     }
 
 
-def refresh_switch(cfg, url=None, timeout=6.0):
+def _ssl_ctx():
+    import ssl
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            return ssl.create_default_context(cafile=ca)
+    except Exception:
+        pass
+    return ssl.create_default_context()
+
+
+def refresh_switch(cfg, url=None, timeout=8.0):
     """Fetch the remote policy. Returns True when the applied policy
     CHANGED, False when unchanged, None when unreachable (last known
     policy stays in effect - sticky)."""
-    url = url or cfg.get("license_switch_url") or SWITCH_URL
-    try:
-        req = urllib.request.Request(
-            url, headers={"User-Agent": "odu-tracker/" + _version()})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        pol = {
-            "disabled": bool(data.get("disabled")),
-            "banned": sorted({normalize(b) for b in (data.get("banned") or [])
-                              if normalize(b)}),
-            "message": str(data.get("message") or "")[:200],
-            # force-update gate (v1.5.0): empty min_version = no forcing
-            "min_version": str(data.get("min_version") or "")[:20],
-            "update_message": str(data.get("update_message") or "")[:200],
-            "update_url": str(data.get("update_url") or "")[:200],
-            "checked_at": int(time.time()),
-        }
-    except Exception:
+    urls = [url] if url else ([cfg.get("license_switch_url")] if cfg.get("license_switch_url") else list(SWITCH_URLS))
+    data = None
+    ctx = _ssl_ctx()
+    ts_bust = int(time.time())
+    for u in urls:
+        if not u:
+            continue
+        try:
+            sep = "&" if "?" in u else "?"
+            req = urllib.request.Request(
+                f"{u}{sep}t={ts_bust}",
+                headers={"User-Agent": "odu-tracker/" + _version(),
+                         "Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            if isinstance(data, dict):
+                break
+        except Exception:
+            data = None
+            continue
+    if not isinstance(data, dict):
         return None
+    pol = {
+        "disabled": bool(data.get("disabled")),
+        "banned": sorted({normalize(b) for b in (data.get("banned") or [])
+                          if normalize(b)}),
+        "message": str(data.get("message") or "")[:200],
+        # force-update gate (v1.5.0+): empty min_version = no forcing
+        "min_version": str(data.get("min_version") or "")[:20],
+        "update_message": str(data.get("update_message") or "")[:200],
+        "update_url": str(data.get("update_url") or "")[:200],
+        "checked_at": int(time.time()),
+    }
     old = switch_policy(cfg)
     changed = (old.get("disabled") != pol["disabled"]
                or old.get("banned") != pol["banned"]
@@ -347,7 +376,7 @@ def _log_switch_change(store, blocked) -> None:
         pass
 
 
-def start_switch_refresher(cfg, store=None, interval_s: int = 1800) -> None:
+def start_switch_refresher(cfg, store=None, interval_s: int = 300) -> None:
     """Background daemon: fetch the remote policy now, then every
     `interval_s`. Offline failures are silent (last policy stays in
     effect); a policy CHANGE is logged to the event feed."""

@@ -82,13 +82,13 @@ def create_app(cfg: Config, poller: Poller):
         from functools import wraps
         @wraps(fn)
         def wrapper(*args, **kwargs):
+            # Force-update gate applies even to already-logged-in sessions
+            upd = voucher_license.update_gate(cfg)
+            if upd.get("required"):
+                return jsonify({"error": "update_required", "update": upd}), 426
             if not session.get("auth"):
                 return jsonify({"error": "auth_required"}), 401
             if not app_license.is_paid(cfg) and not app_trial.active(cfg):
-                # v1.5.0 - the ₦2,500 one-time unlock gates EVERY data
-                # route. Enforced here rather than in the UI so a patched
-                # frontend that skips the paywall still gets nothing.
-                # The 24h trial passes the same gate until it runs out.
                 body = app_license.status(cfg)
                 body["error"] = "paid_required"
                 body["trial"] = app_trial.state(cfg)
@@ -282,14 +282,16 @@ def create_app(cfg: Config, poller: Poller):
            Boot with or without."""
         if not _boot["refreshed"]:
             # boot-fresh gates: pull the remote min_version policy and pin
-            # the 24h trial (server-side, so a reinstall can't restart it)
-            # BEFORE route() decides update/paywall/auth.
-            _boot["refreshed"] = True
+            # the 24h trial BEFORE route() decides update/paywall/auth.
+            # Only mark refreshed once the remote switch actually responds,
+            # so a brief boot-time offline hiccup retries on the next poll.
             try:
-                voucher_license.refresh_switch(cfg, timeout=3.0)
+                res = voucher_license.refresh_switch(cfg, timeout=6.0)
+                if res is not None:
+                    _boot["refreshed"] = True
             except Exception:
-                pass                   # offline: last known policy stays
-            app_trial.refresh(cfg, timeout=4.0)
+                pass
+            app_trial.refresh(cfg, timeout=5.0)
         st = poller.status()
         lock = {"attempts_left": None, "lock_secs": None}
         reachable, is_odu, kind, _found_ip = _odu_probe(timeout=3)

@@ -374,6 +374,7 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
     <button class="btn ghost" id="payTrialBack" type="button" hidden>KEEP USING MY FREE TRIAL</button>
     <div id="payErr"></div>
     <button class="btn" id="payVerify" hidden>I'VE PAID - VERIFY MY PAYMENT</button>
+    <a class="btn ghost" href="https://wa.me/2348118994701" target="_blank" rel="noopener" style="margin-top:10px;text-decoration:none">CONTACT US · +234 811 899 4701</a>
 
     <details class="palready">
       <summary>Already paid? Enter your licence code</summary>
@@ -408,6 +409,7 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
      target="_blank" rel="noopener">⤓ DOWNLOAD THE LATEST VERSION</a>
   <div style="height:10px"></div>
   <button class="btn ghost" id="updRetry">↻ CHECK AGAIN</button>
+  <a class="btn ghost" href="https://wa.me/2348118994701" target="_blank" rel="noopener" style="margin-top:10px;text-decoration:none">CONTACT US · +234 811 899 4701</a>
   <div class="hint">Install the new build over this one - your licence code
      still works, no second payment.</div>
 </div>
@@ -543,7 +545,8 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
       <div class="mini"><span>WAN IP</span><b id="mWan">…</b></div>
       <div class="mini"><span>Engine version</span><b id="mVer">…</b></div>
       <button class="btn ghost" id="btnReport" style="margin-top:12px">MONTHLY REPORT CARD</button>
-      <button class="btn ghost" id="logoutBtn" style="margin-top:12px">LOG OUT</button>
+      <a class="btn ghost" href="https://wa.me/2348118994701" target="_blank" rel="noopener" style="margin-top:10px;text-decoration:none">CONTACT US · +234 811 899 4701</a>
+      <button class="btn ghost" id="logoutBtn" style="margin-top:10px">LOG OUT</button>
       <button class="btn warn" id="resetBtn" style="margin-top:8px">RESET ALL USAGE</button>
       <p style="font-size:11px;color:var(--faint);margin-top:8px;line-height:1.5">
         Reset zeroes per device usage counting. Router reboots never do this.</p>
@@ -580,6 +583,9 @@ async function api(path, opts) {
   if (r.status === 401) { showLogin(); throw 401; }
   let body = null;
   try { body = await r.json(); } catch { /* no body */ }
+  if (r.status === 426 && body && body.error === 'update_required') {
+    showUpd(body.update); throw new Error('update_required');
+  }
   // the ₦2,500 gate refusing a data route flips the UI back to the paywall;
   // body.trial says whether a free-trial window just ran out
   if (r.status === 403 && body && body.error === 'paid_required') {

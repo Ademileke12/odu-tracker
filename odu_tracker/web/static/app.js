@@ -37,6 +37,9 @@ async function api(path, opts) {
   let body = null;
   try { body = await r.json(); } catch { /* no body */ }
   if (!r.ok) {
+    if (r.status === 426 && body && body.error === "update_required") {
+      if (typeof showUpdate === "function") showUpdate(body.update);
+    }
     // the ₦2,500 gate: any data route refusing with paid_required flips
     // the UI back to the paywall (e.g. licence lost after a reinstall).
     // body.trial tells the paywall whether a window just ran out.
