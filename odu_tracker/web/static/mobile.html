@@ -325,6 +325,14 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
   <input id="pw" type="password" placeholder="ODU admin password" autocomplete="off">
   <button class="btn" id="loginBtn">SIGN IN</button>
   <div id="loginErr"></div>
+  <button class="btn ghost" id="diagBtn" type="button" style="max-width:330px;margin-top:10px;font-size:12.5px">ROUTER NOT SUPPORTED? SEND ROUTER INFO</button>
+  <div id="diagBox" hidden style="width:100%;max-width:330px;margin-top:10px;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--hair);text-align:left">
+    <div id="diagStatus" style="font-size:12px;color:var(--mut);margin-bottom:8px;line-height:1.45"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn sm" id="diagWa" target="_blank" rel="noopener" style="flex:1;text-decoration:none">SEND ON WHATSAPP</a>
+      <button class="btn ghost sm" id="diagCopy" type="button" style="flex:1">COPY REPORT</button>
+    </div>
+  </div>
   <div class="hint">Join the ODU Wi-Fi first, the tracker talks directly to
     <span id="routerIpHint">192.168.0.1</span> and never sends anything to the cloud.</div>
 </div>
@@ -947,6 +955,40 @@ $('#doneCopy').addEventListener('click', () => {
   document.execCommand('copy'); ta.remove(); done();
 });
 $('#doneGo').addEventListener('click', () => { hidePay(); location.reload(); });
+let _diagReport = '';
+$('#diagBtn')?.addEventListener('click', async () => {
+  const btn = $('#diagBtn'), box = $('#diagBox'), st = $('#diagStatus');
+  btn.disabled = true;
+  btn.textContent = 'SCANNING ROUTER…';
+  box.hidden = false;
+  st.textContent = 'Reading public router page (no password sent)…';
+  try {
+    const r = await fetch('/api/router/diagnose', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    const d = await r.json();
+    _diagReport = d.report || '';
+    $('#diagWa').href = d.whatsapp_url || 'https://wa.me/2348118994701';
+    const eps = (d.info && d.info.endpoints && d.info.endpoints.length) || 0;
+    const scs = (d.info && d.info.scripts && d.info.scripts.length) || 0;
+    st.textContent = d.ok
+      ? `Scan complete (${scs} script(s), ${eps} API path(s) found). Tap below to send to support so we can add your router.`
+      : ('Could not reach router: ' + ((d.info && d.info.error) || d.error || 'check Wi-Fi'));
+  } catch {
+    st.textContent = 'Scan failed — make sure you are connected to the router Wi-Fi.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ROUTER NOT SUPPORTED? SEND ROUTER INFO';
+  }
+});
+$('#diagCopy')?.addEventListener('click', () => {
+  if (!_diagReport) return;
+  if (navigator.clipboard) { navigator.clipboard.writeText(_diagReport); toast('router report copied'); return; }
+  const ta = document.createElement('textarea');
+  ta.value = _diagReport; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); ta.remove(); toast('router report copied');
+});
+
 $('#loginBtn').addEventListener('click', doLogin);
 $('#pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 let loginBusy = false;

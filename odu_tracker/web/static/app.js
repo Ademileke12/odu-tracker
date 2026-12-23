@@ -2185,3 +2185,35 @@ $("#btnSetUpdInstall")?.addEventListener("click", () => runInAppUpdate({
   progWrap: $("#setUpdProgWrap"),
   progBar: $("#setUpdProgBar"),
 }));
+
+
+/* ------------------------------------ Router Diagnostic (Unsupported Models) */
+let _deskDiagReport = "";
+$("#btnDiagRouter")?.addEventListener("click", async () => {
+  const btn = $("#btnDiagRouter"), box = $("#diagBox"), st = $("#diagStatus");
+  btn.disabled = true;
+  btn.textContent = "Scanning router…";
+  box.hidden = false;
+  st.textContent = "Reading public router web UI (no password sent)…";
+  try {
+    const r = await fetch("/api/router/diagnose", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: "{}",
+    });
+    const d = await r.json();
+    _deskDiagReport = d.report || "";
+    $("#diagWa").href = d.whatsapp_url || "https://wa.me/2348118994701";
+    const eps = (d.info && d.info.endpoints && d.info.endpoints.length) || 0;
+    const scs = (d.info && d.info.scripts && d.info.scripts.length) || 0;
+    st.textContent = d.ok
+      ? `Scan complete (${scs} script(s), ${eps} API path(s) found). Send via WhatsApp or copy so we can add your router.`
+      : `Could not reach router: ${(d.info && d.info.error) || d.error || "check connection"}`;
+  } catch {
+    st.textContent = "Scan failed — make sure this PC is connected to the router.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Router not supported? Send Router Info";
+  }
+});
+$("#diagCopy")?.addEventListener("click", () => {
+  if (_deskDiagReport) saveText2(_deskDiagReport, "Router diagnostic report copied");
+});

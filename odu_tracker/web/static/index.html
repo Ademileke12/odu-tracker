@@ -110,6 +110,16 @@
       <div class="err" id="authErr"></div>
       <button class="btn primary block" id="authBtn" type="submit">Sign in →</button>
       <div class="attempt-chip" id="authAttempts" hidden></div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+        <button class="btn ghost block" id="btnDiagRouter" type="button">Router not supported? Send Router Info</button>
+        <div id="diagBox" hidden style="margin-top:10px;padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)">
+          <div id="diagStatus" class="tagline" style="margin-bottom:10px"></div>
+          <div class="btn-group">
+            <a class="btn xs primary" id="diagWa" target="_blank" rel="noopener" style="flex:1">Send on WhatsApp</a>
+            <button class="btn xs" id="diagCopy" type="button" style="flex:1">Copy report</button>
+          </div>
+        </div>
+      </div>
     </form>
   </div>
 </div>

@@ -158,7 +158,14 @@ def create_app(cfg: Config, poller: Poller):
                     return jsonify({"error": str(exc2)}), 401
                 probe = retry
             else:
-                return jsonify({"error": str(exc)}), 401
+                msg = str(exc)
+                if "Non-JSON response" in msg or "did not provide a login token" in msg:
+                    return jsonify({
+                        "error": "This router model isn't supported yet — tap 'Send Router Info' below so we can add support.",
+                        "raw_error": msg[:160],
+                        "unsupported_router": True,
+                    }), 401
+                return jsonify({"error": msg}), 401
         # success: store, start poller
         cfg.password = pw
         cfg.set("setup_done", True)
@@ -183,6 +190,132 @@ def create_app(cfg: Config, poller: Poller):
     def logout_ui():
         session.pop("auth", None)
         return jsonify({"ok": True})
+
+    @app.post("/api/router/diagnose")
+    def router_diagnose():
+        """Scan the connected router's PUBLIC web UI (HTML + JS bundles, zero
+        passwords) to extract API endpoints and auth snippets for adding support
+        for new router models like MTN PT10."""
+        import re as _re
+        import urllib.parse as _up
+        import requests as _req
+
+        ip = str((request.get_json(silent=True) or {}).get("ip")
+                 or cfg.get("router_ip") or "192.168.0.1").strip()
+        if not _re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", ip):
+            return jsonify({"ok": False, "error": "invalid router IP"}), 400
+        base = f"http://{ip}"
+        sess = _req.Session()
+        sess.headers.update({"User-Agent": "ODU-Tracker-Diag/1.0"})
+
+        info = {
+            "ip": ip,
+            "version": __import__("odu_tracker").__version__,
+            "status": None,
+            "server": "",
+            "title": "",
+            "scripts": [],
+            "probes": {},
+            "endpoints": [],
+            "auth_snippets": [],
+            "error": "",
+        }
+        try:
+            r = sess.get(base + "/", timeout=6, allow_redirects=True)
+            info["status"] = r.status_code
+            info["server"] = r.headers.get("Server") or ""
+            html = r.text or ""
+            m_title = _re.search(r"<title[^>]*>(.*?)</title>", html, _re.I | _re.S)
+            if m_title:
+                info["title"] = _re.sub(r"\s+", " ", m_title.group(1)).strip()[:80]
+            raw_scripts = _re.findall(r'<script[^>]+src=["\']([^"\']+)["\']', html, _re.I)
+            # Prioritize app/main/index/login scripts; skip huge vendor libraries
+            skip_kw = ("vendor", "jquery", "bootstrap", "echarts", "chart", "lodash", "moment", "polyfill")
+            picked = []
+            for s in raw_scripts:
+                if s.startswith(("http://", "https://")) and ip not in s:
+                    continue
+                low = s.lower()
+                if any(k in low for k in skip_kw):
+                    continue
+                picked.append(_up.urljoin(r.url, s))
+            if not picked:
+                picked = [_up.urljoin(r.url, s) for s in raw_scripts[:4]]
+            info["scripts"] = [p.replace(base, "") for p in picked[:6]]
+
+            # Probe common router API prefixes
+            for path in ("/api/", "/goform/", "/cgi-bin/", "/ubus", "/boaform/", "/reqproc/", "/action/", "/jrd/webapi"):
+                try:
+                    pr = sess.get(base + path, timeout=2.0, allow_redirects=False)
+                    ct = (pr.headers.get("Content-Type") or "").split(";")[0].strip()
+                    if pr.status_code != 404:
+                        info["probes"][path] = f"{pr.status_code} ({ct or 'unknown'})"
+                except Exception:
+                    pass
+
+            # Scan HTML + up to 5 local JS bundles for API endpoints & login code
+            ep_re = _re.compile(
+                r'["\'`](/(?:api|goform|cgi-bin|ubus|boaform|reqproc|action|webapi|jrd|service|login|sys|wlan|dhcp|device|status)[/A-Za-z0-9_.\-]{1,70})["\'`]',
+                _re.I,
+            )
+            auth_re = _re.compile(
+                r'(?:login|passwd|password|sha256|md5|encrypt|token)[^;\n]{0,140}(?:post|fetch|axios|ajax|cgi|goform|api|login)',
+                _re.I,
+            )
+            found_eps = set()
+            snippets = []
+
+            def _scan_text(txt):
+                for m in ep_re.findall(txt):
+                    if not m.endswith((".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".html")):
+                        found_eps.add(m)
+                if len(snippets) < 3:
+                    for m in auth_re.finditer(txt):
+                        start = max(0, m.start() - 40)
+                        end = min(len(txt), m.end() + 120)
+                        sn = _re.sub(r"\s+", " ", txt[start:end]).strip()
+                        if sn and sn not in snippets:
+                            snippets.append(sn[:220])
+                            if len(snippets) >= 3:
+                                break
+
+            _scan_text(html)
+            for js_url in picked[:5]:
+                try:
+                    jr = sess.get(js_url, timeout=5)
+                    if jr.ok and jr.text:
+                        _scan_text(jr.text[:1_500_000])
+                except Exception:
+                    continue
+
+            info["endpoints"] = sorted(found_eps)[:35]
+            info["auth_snippets"] = snippets
+        except Exception as exc:
+            info["error"] = str(exc)[:180]
+
+        lines = [
+            f"ODU Tracker Router Diagnostic (v{info['version']})",
+            f"IP: {info['ip']} | HTTP: {info['status']} | Server: {info['server'] or 'n/a'}",
+            f"Title: {info['title'] or 'n/a'}",
+        ]
+        if info["error"]:
+            lines.append(f"Error: {info['error']}")
+        if info["scripts"]:
+            lines.append("Scripts: " + ", ".join(info["scripts"][:6]))
+        if info["probes"]:
+            lines.append("Probes: " + "; ".join(f"{k}={v}" for k, v in info["probes"].items()))
+        if info["endpoints"]:
+            lines.append("Endpoints:\n- " + "\n- ".join(info["endpoints"][:25]))
+        if info["auth_snippets"]:
+            lines.append("Auth snippets:\n" + "\n---\n".join(info["auth_snippets"][:3]))
+        report = "\n".join(lines)
+        wa_url = "https://wa.me/2348118994701?text=" + _up.quote(report[:1900])
+        return jsonify({
+            "ok": not bool(info["error"]),
+            "info": info,
+            "report": report,
+            "whatsapp_url": wa_url,
+        })
 
     # ------------------------------------------------ ODU presence probe
     def _feat(name) -> bool:
