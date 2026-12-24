@@ -1001,12 +1001,16 @@ async function doLogin() {
   btn.disabled = true;
   $('#loginErr').textContent = '';
   btn.innerHTML = '<span class="spin"></span>';
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const to = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
   try {
     const r = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: pw, remember: true }),
+      signal: ctrl ? ctrl.signal : undefined,
     });
+    if (to) clearTimeout(to);
     let body = {};
     try { body = await r.json(); } catch { /* ignore */ }
     if (!r.ok) {
@@ -1020,7 +1024,12 @@ async function doLogin() {
     hideLogin();
     startDashboard();
   } catch (e) {
-    $('#loginErr').textContent = 'engine not reachable yet, retry shortly';
+    if (to) clearTimeout(to);
+    if (e && e.name === 'AbortError') {
+      $('#loginErr').textContent = 'router took too long to respond — make sure you are connected to your ODU Wi-Fi and retry';
+    } else {
+      $('#loginErr').textContent = 'could not reach local engine — close and reopen the app, or check ODU Wi-Fi';
+    }
   } finally {
     loginBusy = false;
     btn.disabled = false;

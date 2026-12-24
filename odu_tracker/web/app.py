@@ -129,12 +129,18 @@ def create_app(cfg: Config, poller: Poller):
             return open_router(ip=cfg.get("router_ip"),
                                username=cfg.get("router_username") or "admin",
                                password=pw,
+                               timeout=8,
                                kind=cfg.get("router_kind") or "")
 
-        # gateway discovery first: adopts router_ip/router_kind when the
-        # configured address is dead (FibreX at 192.168.1.1 etc.) or the
-        # stored platform is stale
-        _odu_probe()
+        # Fast gateway check first: if no router is reachable on LAN at all,
+        # fail fast with a clear Wi-Fi message instead of hanging Waitress
+        # threads for 40+ seconds (which made Android report "engine not reachable").
+        tcp_ok, _sup, _k, active_ip = _odu_probe(timeout=1.5, scan=True)
+        if not tcp_ok:
+            return jsonify({
+                "error": f"Cannot reach router at {active_ip} — make sure you are connected to your ODU Wi-Fi.",
+            }), 503
+
         probe = _open()
         try:
             probe.login(pw)
@@ -142,12 +148,10 @@ def create_app(cfg: Config, poller: Poller):
             return jsonify({"error": f"router login locked ({exc.seconds_left}s left)"}), 429
         except Exception as exc:
             # A reachable gateway that won't log in may be the OTHER
-            # platform: this machine moved between an ODU and a FibreX and
-            # the stored kind (or a scan that trusted it) is wrong. Clear
-            # the kind, re-fingerprint from scratch, retry once.
+            # platform: clear stored kind, re-fingerprint quickly (no full subnet rescan), retry once.
             old_kind = cfg.get("router_kind") or ""
             cfg.set("router_kind", "")
-            _odu_probe()
+            _odu_probe(timeout=1.5, scan=False)
             if not (cfg.get("router_kind") or ""):
                 cfg.set("router_kind", old_kind)   # nothing better found
             retry = _open()
