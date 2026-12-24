@@ -3,26 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ODU Tracker · Christmas Motion Graphics Commercial</title>
-<meta name="description" content="Interactive 30-second CSS & SVG motion graphics commercial and director's storyboard for ODU Tracker Christmas Edition.">
-<meta name="theme-color" content="#0a0b0e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23f5a623'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23121210' stroke-width='5.5'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round' stroke-dasharray='50 75.4' transform='rotate(-90 24 26)'/%3E%3Ccircle cx='24' cy='26' r='3' fill='%23121210'/%3E%3C/svg%3E">
+<title>ODU Tracker · Brand Motion Film (Holiday Edition)</title>
+<meta name="description" content="13.5-second Swiss brand motion graphics commercial for ODU Tracker Holiday Edition with real royalty-free music and transition SFX.">
+<meta name="theme-color" content="#080a0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23f5a623'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%2305162e' stroke-width='5.5'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round' stroke-dasharray='50 75.4' transform='rotate(-90 24 26)'/%3E%3Ccircle cx='24' cy='26' r='3' fill='%2305162e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/motion/motion.css">
 </head>
 <body>
 
-<!-- Reusable SVG Vector Sprite -->
+<!-- Reusable Vector Marks (True Interlocking ODU Rings + Sculpted Santa Hat) -->
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <!-- White + Champagne Gold Interlocking Rings (for Dark scenes) -->
+  <symbol id="rings-wg" viewBox="0 0 180 116">
+    <circle cx="66" cy="58" r="42" fill="none" stroke="#ffffff" stroke-width="18"/>
+    <circle cx="114" cy="58" r="42" fill="none" stroke="#dfc084" stroke-width="18"/>
+    <!-- Left ring passes OVER top intersection -->
+    <path d="M 66 16 A 42 42 0 0 1 104 40" fill="none" stroke="#ffffff" stroke-width="18"/>
+  </symbol>
+
+  <!-- Deep Navy + Champagne Gold Interlocking Rings (for Light / Bokeh scenes) -->
+  <symbol id="rings-ng" viewBox="0 0 180 116">
+    <circle cx="66" cy="58" r="42" fill="none" stroke="#05162e" stroke-width="18"/>
+    <circle cx="114" cy="58" r="42" fill="none" stroke="#dfc084" stroke-width="18"/>
+    <path d="M 66 16 A 42 42 0 0 1 104 40" fill="none" stroke="#05162e" stroke-width="18"/>
+  </symbol>
+
+  <!-- Deep Navy + Snow White Interlocking Rings (for Champagne Gold Beat 8) -->
+  <symbol id="rings-nw" viewBox="0 0 180 116">
+    <circle cx="66" cy="58" r="42" fill="none" stroke="#05162e" stroke-width="18"/>
+    <circle cx="114" cy="58" r="42" fill="none" stroke="#ffffff" stroke-width="18"/>
+    <path d="M 66 16 A 42 42 0 0 1 104 40" fill="none" stroke="#05162e" stroke-width="18"/>
+  </symbol>
+
+  <!-- Sculpted Swiss Santa Hat -->
   <symbol id="m-hat" viewBox="0 0 68 54">
     <path d="M10 38 C12 16, 30 4, 52 12 C43 17, 45 27, 50 37 Z" fill="#d92626"/>
     <path d="M13 36 C16 19, 30 9, 46 12 C34 15, 25 24, 21 36 Z" fill="#ef4444" opacity=".55"/>
-    <path d="M40 12 C46 14, 51 18, 54 22 C49 21, 45 25, 45 33 C43 24, 41 17, 40 12 Z" fill="#991b1b" opacity=".28"/>
-    <rect x="6" y="34" width="46" height="12" rx="6" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-    <circle cx="55" cy="17" r="7" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
+    <rect x="6" y="34" width="46" height="12" rx="6" fill="#ffffff" stroke="#d6dae2" stroke-width="1.3"/>
+    <circle cx="55" cy="17" r="7" fill="#ffffff" stroke="#d6dae2" stroke-width="1.3"/>
   </symbol>
-  <symbol id="m-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="18" r="1" fill="currentColor"/></symbol>
-  <symbol id="m-tablet" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/></symbol>
-  <symbol id="m-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3L12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1" fill="currentColor"/></symbol>
 </svg>
 
 <button type="button" class="record-exit" id="exitRecord">Exit Record Mode (Esc)</button>
@@ -34,17 +53,21 @@
       <a class="back-link" href="/">← ODU Tracker</a>
       <div class="studio-title">
         <i class="rec-dot"></i>
-        <span>Holiday Ad Film · 30s CSS Motion Graphics</span>
+        <span>Brand Motion Film · 13.5s</span>
       </div>
     </div>
 
     <div class="studio-tools">
+      <div class="seg" role="group" aria-label="Music track">
+        <button type="button" class="on" id="trkHoliday">Holiday Groove</button>
+        <button type="button" id="trkHouse">Tech House</button>
+      </div>
       <div class="seg" role="group" aria-label="Aspect ratio">
         <button type="button" class="on" id="ratioWide">16:9 Wide</button>
-        <button type="button" id="ratioVert">9:16 Reels / TikTok</button>
+        <button type="button" id="ratioVert">9:16 Reels</button>
       </div>
-      <button type="button" class="tool-btn" id="soundBtn">Sound: Off</button>
-      <button type="button" class="tool-btn" id="recordBtn">Clean Record Mode</button>
+      <button type="button" class="tool-btn" id="soundBtn">Music: Off</button>
+      <button type="button" class="tool-btn" id="recordBtn">Clean Record</button>
     </div>
   </div>
 </header>
@@ -55,227 +78,191 @@
     <!-- ================================================ Cinema Stage -->
     <div class="stage-frame" id="stage">
       <canvas id="stageSnow" aria-hidden="true"></canvas>
-      <div class="wipe-curtain" id="wipe" aria-hidden="true"></div>
-      <div class="stage-bug" id="stageBug"><i></i><span id="bugTxt">SC 01 · HOOK</span></div>
+      <button type="button" class="audio-banner" id="audioBanner">▶ Play with Real Music &amp; SFX</button>
 
-      <!-- SCENE 01: THE HOOK (0.0s to 4.5s) -->
-      <div class="scene s1 active" data-scene="0" data-theme="dark">
-        <div class="s1-inner">
-          <div class="s1-kicker">DECEMBER DATA CHECK · MTN &amp; AIRTEL 5G</div>
-          <div class="s1-counter-wrap">
-            <span class="s1-num" id="s1Num">100.0</span>
-            <span class="s1-unit">GB LEFT</span>
+      <!-- BEAT 01 (0.0s to 1.6s): STROKE-BY-STROKE WORDMARK INTRO -->
+      <div class="beat b1 active" data-beat="0">
+        <div class="b1-wrap">
+          <div class="b1-word" aria-label="odu tracker">
+            <span class="b1-ch">o</span><span class="b1-ch">d</span><span class="b1-ch">u</span><span class="b1-ch">&nbsp;</span><span class="b1-ch">t</span><span class="b1-ch">r</span><span class="b1-ch">a</span><span class="b1-ch">c</span><span class="b1-ch">k</span><span class="b1-ch">e</span><span class="b1-ch">r</span>
           </div>
-          <div class="s1-bar"><div class="s1-bar-fill"></div></div>
-          <div class="s1-headline">
-            <span class="k-mask"><span class="k-rise">Who used <span class="serif-i">all</span> the data?</span></span>
-          </div>
-          <div class="s1-ghosts">
-            <span class="s1-ghost">Unknown Device · 14.2 GB</span>
-            <span class="s1-ghost">Background Updates · 22.8 GB</span>
-            <span class="s1-ghost">Random MAC · Uninvited</span>
-          </div>
+          <span class="b1-cursor" aria-hidden="true"></span>
         </div>
       </div>
 
-      <!-- SCENE 02: BRAND REVEAL + SANTA HAT PHYSICS DROP (4.5s to 9.5s) -->
-      <div class="scene s2" data-scene="1" data-theme="light">
-        <div class="s2-inner">
-          <div class="s2-logo-stage">
-            <svg class="s2-hat" aria-hidden="true"><use href="#m-hat"/></svg>
-            <svg class="s2-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <rect width="48" height="48" rx="13" fill="#f5a623"/>
-              <circle cx="24" cy="26" r="12" fill="none" stroke="#121210" stroke-width="5.5"/>
-              <circle class="s2-ring-arc" cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" transform="rotate(-90 24 26)"/>
-              <circle cx="24" cy="26" r="3" fill="#121210"/>
-            </svg>
-          </div>
-          <div class="s2-eyebrow">CHRISTMAS EDITION · v2.1.7</div>
-          <div class="s2-brand">
-            <span class="k-mask"><span class="k-rise">ODU<span class="thin">TRACKER</span></span></span>
-          </div>
-          <div class="s2-sub">
-            <span class="k-mask"><span class="k-rise serif-i">Every GB, accounted for.</span></span>
-          </div>
-          <div class="s2-strip">
-            <span class="s2-chip">MTN 5G ODU</span>
-            <span class="s2-chip">MTN FIBREX</span>
-            <span class="s2-chip">AIRTEL ODU</span>
-            <span class="s2-chip">100% LOCAL</span>
-          </div>
-        </div>
+      <!-- BEAT 02 (1.6s to 3.2s): MACRO VECTOR BLUEPRINT ZOOM-IN -->
+      <div class="beat b2" data-beat="1">
+        <svg class="b2-svg" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- Horizontal & vertical architectural guide rails -->
+          <line class="bp-guide" x1="0" y1="120" x2="960" y2="120"/>
+          <line class="bp-guide" x1="0" y1="270" x2="960" y2="270"/>
+          <line class="bp-guide" x1="0" y1="420" x2="960" y2="420"/>
+          <line class="bp-guide" x1="210" y1="0" x2="210" y2="540"/>
+          <line class="bp-guide" x1="510" y1="0" x2="510" y2="540"/>
+          <line class="bp-guide" x1="790" y1="0" x2="790" y2="540"/>
+
+          <!-- Macro letter 'o' blueprint geometry -->
+          <circle class="bp-outline" cx="210" cy="270" r="150"/>
+          <circle class="bp-outline" cx="210" cy="270" r="96"/>
+          <path class="bp-trace-w" d="M 210 147 A 123 123 0 1 1 140 370"/>
+          <rect class="bp-node d1" x="206" y="143" width="8" height="8"/>
+          <rect class="bp-node d2" x="329" y="266" width="8" height="8"/>
+          <rect class="bp-node d2" x="206" y="389" width="8" height="8"/>
+          <rect class="bp-node d1" x="206" y="266" width="8" height="8"/>
+          <rect class="bp-node d3" x="83"  y="266" width="8" height="8"/>
+
+          <!-- Macro letter 'd' stem & bowl blueprint -->
+          <rect class="bp-outline" x="510" y="35" width="54" height="385"/>
+          <circle class="bp-outline" cx="465" cy="270" r="150"/>
+          <circle class="bp-outline" cx="465" cy="270" r="96"/>
+          <rect class="bp-node d3" x="533" y="416" width="8" height="8"/>
+          <rect class="bp-node d2" x="461" y="266" width="8" height="8"/>
+
+          <!-- Macro letter 'u' curve with champagne gold trace -->
+          <path class="bp-outline" d="M 670 120 L 670 295 A 120 120 0 0 0 910 295 L 910 120 L 856 120 L 856 295 A 66 66 0 0 1 724 295 L 724 120 Z"/>
+          <path class="bp-trace-g" d="M 697 295 A 93 93 0 0 0 883 295"/>
+          <rect class="bp-node d4" x="786" y="384" width="8" height="8"/>
+          <rect class="bp-node d3" x="693" y="291" width="8" height="8"/>
+          <rect class="bp-node d4" x="879" y="291" width="8" height="8"/>
+        </svg>
       </div>
 
-      <!-- SCENE 03: LIVE 3D TELEMETRY & 5G SIGNAL ALIGNMENT (9.5s to 15.0s) -->
-      <div class="scene s3" data-scene="2" data-theme="dark">
-        <div class="s3-grid">
-          <div class="s3-hud">
-            <div class="s3-hud-top">
-              <span>LIVE ROUTER COCKPIT</span>
-              <span class="s3-live"><i></i>5G SA LOCKED</span>
-            </div>
-            <div class="s3-metrics">
-              <div class="s3-ring">
-                <svg viewBox="0 0 100 100">
-                  <circle class="s3-ring-bg" cx="50" cy="50" r="44"/>
-                  <circle class="s3-ring-fg" cx="50" cy="50" r="44"/>
-                </svg>
-                <div class="s3-ring-txt"><span id="s3Gb">84.2</span><small style="display:block;font-size:9px;color:#9398a6">GB</small></div>
-              </div>
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;color:#9398a6;margin-bottom:3px">LIVE THROUGHPUT</div>
-                <div class="s3-speed-big"><span id="s3Mbps">0.0</span> <span style="font-size:.5em;color:#9398a6">Mbps</span></div>
-                <svg class="s3-wave" viewBox="0 0 260 44" preserveAspectRatio="none">
-                  <path d="M2 36 C28 32, 42 18, 68 22 C94 26, 108 10, 136 14 C164 18, 178 6, 208 10 C228 13, 242 5, 258 4"/>
-                </svg>
-              </div>
-            </div>
-            <div class="s3-sig-box">
-              <div class="s3-sig-row">
-                <span>5G RSRP TOWER METER</span>
-                <span class="s3-sig-val" id="s3Dbm">-96 dBm</span>
-              </div>
-              <div class="s3-sig-track"><div class="s3-sig-fill"></div></div>
-            </div>
-          </div>
-
-          <div class="s3-copy">
-            <h2>
-              <span class="k-mask"><span class="k-rise">Zero cloud.</span></span>
-              <span class="k-mask"><span class="k-rise serif-i">Instant radar.</span></span>
-            </h2>
-            <p>Live monthly GB tracking, throughput curves, ISP outage logs, and a 2-second 5G tower placement meter running straight on your local LAN.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- SCENE 04: DEVICE NICKNAMES, SCHEDULES & SOFT CUT (15.0s to 20.0s) -->
-      <div class="scene s4" data-scene="3" data-theme="light">
-        <div class="s4-wrap">
-          <div class="s4-head">
-            <h2>
-              <span class="k-mask"><span class="k-rise">Name every device. <span class="serif-i">Pause in one tap.</span></span></span>
-            </h2>
-          </div>
-
-          <div class="s4-list">
-            <div class="s4-card">
-              <div class="s4-left">
-                <span class="s4-ico"><svg width="18" height="18"><use href="#m-phone"/></svg></span>
-                <div>
-                  <span class="s4-name">Mom's iPhone</span>
-                  <span class="s4-meta">Wi-Fi · 192.168.0.12 · Verified</span>
-                </div>
-              </div>
-              <span class="s4-badge s4-ok">TRUSTED</span>
-            </div>
-
-            <div class="s4-card">
-              <div class="s4-left">
-                <span class="s4-ico"><svg width="18" height="18"><use href="#m-tablet"/></svg></span>
-                <div>
-                  <span class="s4-name">Kids' iPad</span>
-                  <span class="s4-meta">Recurring Schedule · 22:00 to 07:00</span>
-                </div>
-              </div>
-              <span class="s4-badge s4-bed">BEDTIME ON</span>
-            </div>
-
-            <div class="s4-card cut">
-              <div class="s4-left">
-                <span class="s4-ico" style="color:#d92626"><svg width="18" height="18"><use href="#m-alert"/></svg></span>
-                <div>
-                  <span class="s4-name">a4:5e:60:·· (Unknown)</span>
-                  <span class="s4-meta">Randomized MAC · Uninvited Guest</span>
-                </div>
-              </div>
-              <span class="s4-badge s4-risk" id="s4Risk">HIGH RISK</span>
-              <span class="tap-ring" aria-hidden="true"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SCENE 05: OFFLINE QR VOUCHER GIFT CARD & ₦ REVENUE (20.0s to 25.0s) -->
-      <div class="scene s5" data-scene="4" data-theme="dark">
-        <div class="s5-grid">
-          <div class="s5-ticket">
-            <span class="s5-ribbon">HOLIDAY PASS</span>
-            <div class="s5-ticket-in">
-              <div class="s5-qr" aria-hidden="true">
-                <i></i><i></i><i class="w"></i><i></i><i></i>
-                <i></i><i class="w"></i><i></i><i class="w"></i><i></i>
-                <i class="w"></i><i></i><i></i><i></i><i class="w"></i>
-                <i></i><i class="w"></i><i class="w"></i><i></i><i></i>
-                <i></i><i></i><i class="w"></i><i></i><i></i>
-                <span class="s5-laser"></span>
-              </div>
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;color:#57554e;letter-spacing:.08em">OFFLINE QR VOUCHER</div>
-                <div class="s5-code">XMAS-20GB</div>
-                <div class="s5-sub">20 GB Cap · 30 Days · Auto-fills Portal</div>
-                <span class="s5-price-tag">₦4,000 · PAID</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="s5-right">
-            <h2>
-              <span class="k-mask"><span class="k-rise">Share Wi-Fi.</span></span>
-              <span class="k-mask"><span class="k-rise serif-i">Keep the profit.</span></span>
-            </h2>
-            <div class="s5-chips">
-              <div class="s5-chip"><span>100% Offline QR Cards</span><span style="color:#22c55e">READY</span></div>
-              <div class="s5-chip"><span>1-Tap WhatsApp Voucher Share</span><span style="color:#22c55e">SENT</span></div>
-              <div class="s5-chip"><span>December Revenue</span><b id="s5Rev">₦0</b></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SCENE 06: FINALE ₦2,500 ONCE · MERRY CHRISTMAS (25.0s to 30.5s) -->
-      <div class="scene s6" data-scene="5" data-theme="light">
-        <svg class="s6-sleigh" viewBox="0 0 180 34" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M12 24 C18 28, 38 28, 46 22 L42 15 L18 15 L14 21 Z M10 26 C18 32, 42 32, 52 24 L50 22 C41 29, 19 29, 12 24 Z"/>
-          <circle cx="28" cy="11" r="4"/>
-          <path d="M25 8 L33 6 L30 11 Z"/>
-          <path d="M46 20 L84 18 M84 18 L120 17" stroke="currentColor" stroke-width="1.2" fill="none"/>
-          <path d="M84 19 L96 17 L102 12 L106 13 L103 18 L99 26 L96 26 L98 20 L88 21 L86 26 L83 26 Z"/>
-          <path d="M122 18 L134 16 L140 11 L144 12 L141 17 L137 25 L134 25 L136 19 L126 20 L124 25 L121 25 Z"/>
-          <circle cx="145" cy="12" r="1.8" fill="#d92626"/>
+      <!-- BEAT 03 (3.2s to 4.7s): INTERLOCKING RINGS ON CONSTRUCTION GRID -->
+      <div class="beat b3" data-beat="2">
+        <svg class="b3-grid" viewBox="0 0 960 540" preserveAspectRatio="none" aria-hidden="true">
+          <line class="bp-guide" x1="0" y1="138" x2="960" y2="138"/>
+          <line class="bp-guide" x1="0" y1="270" x2="960" y2="270"/>
+          <line class="bp-guide" x1="0" y1="402" x2="960" y2="402"/>
+          <line class="bp-guide" x1="428" y1="0" x2="428" y2="540"/>
+          <line class="bp-guide" x1="532" y1="0" x2="532" y2="540"/>
         </svg>
 
-        <div class="s6-inner">
-          <div class="s6-hero-row">
-            <div class="s6-top">
-              <svg class="s6-santa" viewBox="0 0 116 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <g class="s6-santa-arm">
-                  <path d="M77 62 C91 56, 99 43, 102 31" stroke="#d92626" stroke-width="11" stroke-linecap="round" fill="none"/>
-                  <circle cx="102" cy="28" r="6" fill="#ffffff" stroke="#e2dfd6" stroke-width="1"/>
-                  <circle cx="103" cy="24" r="5" fill="#d92626"/>
-                </g>
-                <path d="M22 92 C22 64, 88 64, 88 92 Z" fill="#d92626"/>
-                <rect x="51" y="68" width="8" height="24" rx="3" fill="#ffffff"/>
-                <circle cx="55" cy="48" r="21.5" fill="#fde3cb"/>
-                <circle cx="43" cy="51" r="3.6" fill="#fca5a5" opacity=".75"/>
-                <circle cx="67" cy="51" r="3.6" fill="#fca5a5" opacity=".75"/>
-                <circle cx="47" cy="44" r="2.3" fill="#121210"/>
-                <circle cx="63" cy="44" r="2.3" fill="#121210"/>
-                <path d="M33 50 C31 71, 44 82, 55 82 C66 82, 79 71, 77 50 C71 56, 62 58, 55 55 C48 58, 39 56, 33 50 Z" fill="#ffffff" stroke="#e5e3db" stroke-width="1"/>
-                <circle cx="55" cy="50" r="3.3" fill="#e11d48"/>
-                <path d="M33 33 C36 10, 58 2, 82 13 C72 18, 73 26, 77 33 Z" fill="#d92626"/>
-                <rect x="29" y="29" width="52" height="10" rx="5" fill="#ffffff" stroke="#e2dfd6" stroke-width="1.2"/>
-                <circle cx="85" cy="15" r="6.5" fill="#ffffff" stroke="#e2dfd6" stroke-width="1.2"/>
-              </svg>
+        <svg class="b3-rings" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <g class="ring-left">
+            <circle cx="84" cy="70" r="48" fill="none" stroke="#ffffff" stroke-width="20"/>
+          </g>
+          <g class="ring-right">
+            <circle cx="136" cy="70" r="48" fill="none" stroke="#dfc084" stroke-width="20"/>
+          </g>
+          <g class="ring-left">
+            <path d="M 84 22 A 48 48 0 0 1 128 50" fill="none" stroke="#ffffff" stroke-width="20"/>
+          </g>
+          <rect class="bp-node d2" x="80" y="66" width="8" height="8"/>
+          <rect class="bp-node d2" x="132" y="66" width="8" height="8"/>
+        </svg>
+      </div>
+
+      <!-- BEAT 04 (4.7s to 6.1s): CENTER MARK OVER WINTER EVENING BOKEH -->
+      <div class="beat b4" data-beat="3">
+        <div class="b4-bokeh" aria-hidden="true">
+          <span class="bokeh-orb bo1"></span>
+          <span class="bokeh-orb bo2"></span>
+          <span class="bokeh-orb bo3"></span>
+          <span class="bokeh-orb bo4"></span>
+          <span class="bokeh-orb bo5"></span>
+        </div>
+        <svg class="b4-mark" viewBox="0 0 180 116"><use href="#rings-wg"/></svg>
+      </div>
+
+      <!-- BEAT 05 (6.1s to 7.8s): MINIMAL IPHONE MOCKUP + RADAR RING -->
+      <div class="beat b5" data-beat="4">
+        <div class="b5-radar" aria-hidden="true"></div>
+        <div class="b5-phone">
+          <div class="b5-status">
+            <span class="b5-time">10:42</span>
+            <span class="b5-island"></span>
+          </div>
+          <svg class="b5-logo" viewBox="0 0 180 116"><use href="#rings-ng"/></svg>
+          <div class="b5-h">Every GB,<br>tracked live</div>
+          <div class="b5-p">100% local on your ODU Wi-Fi</div>
+        </div>
+      </div>
+
+      <!-- BEAT 06 (7.8s to 9.3s): TWIN SPLIT CARDS BURST FROM CENTER MARK -->
+      <div class="beat b6" data-beat="5">
+        <div class="b6-bg" aria-hidden="true"></div>
+        <div class="b6-row">
+          <div class="b6-card left">
+            <div class="b6-k">Month Usage</div>
+            <div class="b6-v">84.2 GB</div>
+          </div>
+          <svg class="b6-center" viewBox="0 0 180 116"><use href="#rings-wg"/></svg>
+          <div class="b6-card right">
+            <div class="b6-k">5G Live Speed</div>
+            <div class="b6-v">128 Mbps</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BEAT 07 (9.3s to 10.8s): 3D FLOATING AURORA HOLIDAY PASS CARD -->
+      <div class="beat b7" data-beat="6">
+        <div class="b7-scene">
+          <div class="b7-card">
+            <svg class="b7-art" viewBox="0 0 520 330" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="mesh1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#051436"/>
+                  <stop offset="55%" stop-color="#0b2874"/>
+                  <stop offset="100%" stop-color="#190e4f"/>
+                </linearGradient>
+                <linearGradient id="arc1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#f5c678"/>
+                  <stop offset="45%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+                </linearGradient>
+                <radialGradient id="orb1" cx="40%" cy="35%" r="60%">
+                  <stop offset="0%" stop-color="#fde68a"/>
+                  <stop offset="55%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#7c2d12"/>
+                </radialGradient>
+              </defs>
+              <rect width="520" height="330" fill="url(#mesh1)"/>
+              <path d="M -20 260 C 90 150, 210 185, 310 60 C 370 -10, 460 10, 540 50 L 540 330 L -20 330 Z" fill="#1d4ed8" opacity="0.45"/>
+              <path d="M 190 -20 C 120 110, 230 190, 540 80" fill="none" stroke="url(#arc1)" stroke-width="14" opacity="0.85"/>
+              <path d="M -20 220 C 130 160, 260 210, 480 40" fill="none" stroke="#f5c678" stroke-width="3" opacity="0.7"/>
+              <circle cx="445" cy="76" r="24" fill="url(#orb1)"/>
+              <circle cx="315" cy="48" r="2.2" fill="#fde68a"/>
+              <circle cx="340" cy="64" r="1.8" fill="#ffffff"/>
+              <circle cx="290" cy="82" r="2" fill="#fde68a"/>
+              <circle cx="362" cy="36" r="1.6" fill="#ffffff"/>
+            </svg>
+
+            <div class="b7-top">
+              <span>odu tracker</span>
             </div>
-            <div class="s6-price-pill">₦2,500</div>
+            <div class="b7-mid">
+              <svg viewBox="0 0 180 116"><use href="#rings-wg"/></svg>
+            </div>
+            <div class="b7-bot">
+              <div class="b7-bot-row">
+                <div>
+                  <div class="b7-holder">Holiday QR Voucher · 20 GB</div>
+                  <div class="b7-code">XMAS 2P9X Q3</div>
+                </div>
+                <span class="b7-pass-tag">HOLIDAY PASS</span>
+              </div>
+            </div>
           </div>
-          <div class="s6-tagline">
-            <span class="k-mask"><span class="k-rise">Pay once. <span class="serif-i">Yours for life.</span></span></span>
+        </div>
+      </div>
+
+      <!-- BEAT 08 (10.8s to 12.0s): WARM CHAMPAGNE GOLD TAGLINE SPLIT -->
+      <div class="beat b8" data-beat="7">
+        <div class="b8-lockup">
+          <span class="b8-l">Your data,</span>
+          <svg class="b8-mark" viewBox="0 0 180 116"><use href="#rings-nw"/></svg>
+          <span class="b8-r">your call</span>
+        </div>
+      </div>
+
+      <!-- BEAT 09 (12.0s to 13.5s): WORDMARK LOCKUP + SANTA HAT + HOLIDAY LAUNCH -->
+      <div class="beat b9" data-beat="8">
+        <div class="b9-wrap">
+          <div class="b9-word">
+            <span class="b9-o"><svg class="b9-hat" aria-hidden="true"><use href="#m-hat"/></svg>o</span>du tracker
           </div>
-          <div class="s6-os">24H FREE TRIAL · VOUCHERS INCLUDED · WINDOWS · ANDROID · LINUX · MACOS</div>
-          <a class="s6-cta" href="/#download">odu-tracker-site.vercel.app →</a>
-          <div class="s6-wish">Merry Christmas from ODU Tracker</div>
+          <div class="b9-sub">₦2,500 · Merry Christmas</div>
+          <div class="b9-url">odu-tracker-site.vercel.app</div>
         </div>
       </div>
 
@@ -294,58 +281,78 @@
           <button type="button" class="tool-btn" id="restartBtn">Restart</button>
           <button type="button" class="tool-btn active" id="loopBtn">Loop: On</button>
         </div>
-        <div class="t-scene-name" id="sceneLabel">Scene 01 · The December Data Mystery</div>
-        <div class="t-time"><b id="timeNow">00:00.0</b> / 00:30.5</div>
+        <div class="t-scene-name" id="sceneLabel">Beat 01 · Wordmark Intro</div>
+        <div class="t-time"><b id="timeNow">00:00.0</b> / 00:13.5</div>
       </div>
     </div>
 
   </section>
 
-  <!-- ================================================ Interactive Director's Storyboard -->
+  <!-- ================================================ Interactive 9-Beat Director's Storyboard -->
   <section class="storyboard-wrap" aria-label="Director storyboard">
     <div class="sb-head">
-      <h2>Director's Storyboard (6 Scenes · 30.5s)</h2>
-      <span>Click any card to jump directly to that beat · Shortcuts: Space (Play/Pause), R (Restart), 1 to 6 (Scenes)</span>
+      <h2>Director's Storyboard (9 Musical Beats · 13.5s)</h2>
+      <span>Click any beat to jump immediately · Shortcuts: Space (Play/Pause), R (Restart), 1 to 9 (Beats)</span>
     </div>
 
-    <div class="sb-grid" id="sbGrid">
+    <div class="sb-grid">
       <button type="button" class="sb-card active" data-jump="0">
-        <div class="sb-top"><b>SCENE 01</b><span>00:00 to 00:04.5</span></div>
-        <h3>The December Data Mystery</h3>
-        <p>Dark obsidian opener. 100 GB counter rapidly drains to zero while ghost device cards pop in with a kinetic slam headline.</p>
+        <div class="sb-top"><b>BEAT 01</b><span>00:00.0 to 00:01.6</span></div>
+        <h3>Wordmark Stroke Intro</h3>
+        <p>Crisp ice-white canvas. Geometric "odu tracker" writes stroke-by-stroke with a blinking cursor punch.</p>
       </button>
 
       <button type="button" class="sb-card" data-jump="1">
-        <div class="sb-top"><b>SCENE 02</b><span>00:04.5 to 00:09.5</span></div>
-        <h3>ODU Tracker Reveal + Hat Drop</h3>
-        <p>Amber wipe cut into crisp Alpine Paper. ODU gauge draws live as a sculpted Santa hat bounces onto the logo mark.</p>
+        <div class="sb-top"><b>BEAT 02</b><span>00:01.6 to 00:03.2</span></div>
+        <h3>Macro Vector Blueprint</h3>
+        <p>Deep navy architectural zoom into O D U outlines with glowing bezier arcs and blue square anchor nodes.</p>
       </button>
 
       <button type="button" class="sb-card" data-jump="2">
-        <div class="sb-top"><b>SCENE 03</b><span>00:09.5 to 00:15.0</span></div>
-        <h3>Live 3D Cockpit &amp; 5G Radar</h3>
-        <p>3D hardware card swings front-on. Usage ring fills to 84.2 GB, speed accelerates to 128.4 Mbps, and 5G RSRP locks at -72 dBm.</p>
+        <div class="sb-top"><b>BEAT 03</b><span>00:03.2 to 00:04.7</span></div>
+        <h3>Interlocking Rings Lockup</h3>
+        <p>Snow white and champagne gold rings snap together dead-center on construction crosshairs right on the drop.</p>
       </button>
 
       <button type="button" class="sb-card" data-jump="3">
-        <div class="sb-top"><b>SCENE 04</b><span>00:15.0 to 00:20.0</span></div>
-        <h3>Nicknames, Bedtime &amp; Soft Cut</h3>
-        <p>Staggered device cards slide in. A live tap ripple strikes the unknown MAC and flips it from HIGH RISK to PAUSED · 1H.</p>
+        <div class="sb-top"><b>BEAT 04</b><span>00:04.7 to 00:06.1</span></div>
+        <h3>Winter Bokeh Match-Cut</h3>
+        <p>Center rings scale swiftly into a jewel over warm blurred Christmas evening bokeh lights and soft snowfall.</p>
       </button>
 
       <button type="button" class="sb-card" data-jump="4">
-        <div class="sb-top"><b>SCENE 05</b><span>00:20.0 to 00:25.0</span></div>
-        <h3>Offline QR Gift Voucher</h3>
-        <p>3D flip reveal of a physical Holiday Wi-Fi pass with animated crimson laser scanner and live climbing ₦ revenue ticker.</p>
+        <div class="sb-top"><b>BEAT 05</b><span>00:06.1 to 00:07.8</span></div>
+        <h3>Minimal Phone + 5G Radar</h3>
+        <p>Glacier sky backdrop. Minimal white iPhone rises under the centered mark as a cobalt radar ring blooms outward.</p>
       </button>
 
       <button type="button" class="sb-card" data-jump="5">
-        <div class="sb-top"><b>SCENE 06</b><span>00:25.0 to 00:30.5</span></div>
-        <h3>₦2,500 Once · Merry Christmas</h3>
-        <p>Waving Santa &amp; gliding sleigh horizon frame the bold amber ₦2,500 lifetime stamp, all 5 OS platforms, and download CTA.</p>
+        <div class="sb-top"><b>BEAT 06</b><span>00:07.8 to 00:09.3</span></div>
+        <h3>Twin Telemetry Burst</h3>
+        <p>Two bold metric cards (84.2 GB Month Usage &amp; 128 Mbps 5G Speed) spring left and right from behind the center mark.</p>
+      </button>
+
+      <button type="button" class="sb-card" data-jump="6">
+        <div class="sb-top"><b>BEAT 07</b><span>00:09.3 to 00:10.8</span></div>
+        <h3>3D Aurora Holiday Pass</h3>
+        <p>Floating 3D midnight sapphire and gold voucher pass glides in with rotating perspective and offline pass code.</p>
+      </button>
+
+      <button type="button" class="sb-card" data-jump="7">
+        <div class="sb-top"><b>BEAT 08</b><span>00:10.8 to 00:12.0</span></div>
+        <h3>Champagne Gold Tagline</h3>
+        <p>Full-bleed warm champagne canvas: "Your data, [OO] your call" splits crisply outward from the center rings.</p>
+      </button>
+
+      <button type="button" class="sb-card" data-jump="8">
+        <div class="sb-top"><b>BEAT 09</b><span>00:12.0 to 00:13.5</span></div>
+        <h3>Holiday Launch Finale</h3>
+        <p>Clean ice-white lockup. "odu tracker" snaps solid, a sculpted red Santa hat drops onto the O, with ₦2,500 Holiday CTA.</p>
       </button>
     </div>
   </section>
+
+  <p class="credits">Royalty-free music &amp; transition SFX sourced from Mixkit Free Stock Audio (Christmas Gifts, House 02, Whoosh, Pop &amp; Sparkle).</p>
 </main>
 
 <script src="/motion/motion.js"></script>
