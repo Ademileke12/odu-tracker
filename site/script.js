@@ -394,7 +394,7 @@ function disengageBoost() {
   const greetings = [
     'Ho Ho Ho! Merry Christmas!',
     'Every GB wrapped & tracked!',
-    '₦2,500 once — Santa approves!',
+    '₦2,500 once. Santa approves!',
     'Zero cloud. 100% festive speed!',
     'Happy Holidays from ODU Tracker!'
   ];
