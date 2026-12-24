@@ -328,6 +328,24 @@ def create_app(cfg: Config, poller: Poller):
             info["xml_calls"] = sorted(found_xml)[:25]
             info["endpoints"] = sorted(found_eps)[:30]
             info["auth_snippets"] = snippets
+            # Include safe form structure (action + field names only, zero values/passwords)
+            try:
+                from odu_tracker.router_pt10 import parse_login_page as _parse_pt10_form
+                _f, _pk, _ = _parse_pt10_form(html)
+                if _f:
+                    info["form_meta"] = {
+                        "id": _f.get("id") or "",
+                        "action": _f.get("action") or "",
+                        "fields": [i.get("name") or i.get("id") for i in _f.get("inputs", []) if i.get("name") or i.get("id")],
+                        "has_pubkey": bool(_pk),
+                    }
+            except Exception:
+                pass
+            if getattr(getattr(poller, "router", None), "diag_summary", None):
+                try:
+                    info["driver_diag"] = poller.router.diag_summary()
+                except Exception:
+                    pass
             if not info["xml_calls"] and not info["endpoints"]:
                 info["root_preview"] = _re.sub(r"\s+", " ", html).strip()[:700]
         except Exception as exc:
@@ -342,6 +360,15 @@ def create_app(cfg: Config, poller: Poller):
             lines.append(f"Error: {info['error']}")
         if info["scripts"]:
             lines.append("Scripts: " + ", ".join(info["scripts"][:8]))
+        if info.get("form_meta"):
+            fm = info["form_meta"]
+            lines.append(
+                f"Login form: id={fm['id']} action={fm['action']!r} "
+                f"pubkey={fm['has_pubkey']} fields={','.join(fm['fields'][:10])}"
+            )
+        if info.get("driver_diag"):
+            dd = info["driver_diag"]
+            lines.append("Driver diag: " + str(dd)[:450])
         if info["xml_calls"]:
             lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
         if info["endpoints"]:
@@ -400,7 +427,7 @@ def create_app(cfg: Config, poller: Poller):
                     fip, fkind = probe_gateways(timeout=1.0, configured=ip)
                 except Exception:
                     fip, fkind = "", ""
-                if fkind in ("zlt", "zte"):
+                if fkind in ("zlt", "zte", "pt10"):
                     if fip and fip != ip:
                         cfg.set("router_ip", fip)
                     if fkind != (cfg.get("router_kind") or ""):
@@ -412,7 +439,7 @@ def create_app(cfg: Config, poller: Poller):
             tcp_ok, kind = probe_kind(ip, timeout=timeout, known=known)
         except Exception:
             tcp_ok, kind = True, ""
-        if kind in ("zlt", "zte"):
+        if kind in ("zlt", "zte", "pt10"):
             if kind != known:
                 cfg.set("router_kind", kind)   # corrected by a fresh probe
             return tcp_ok, True, kind, ip
@@ -423,7 +450,7 @@ def create_app(cfg: Config, poller: Poller):
                 fip, fkind = probe_gateways(timeout=1.0, configured=ip)
             except Exception:
                 fip, fkind = "", ""
-            if fkind in ("zlt", "zte"):
+            if fkind in ("zlt", "zte", "pt10"):
                 if fip and fip != ip:
                     cfg.set("router_ip", fip)
                 if fkind != (cfg.get("router_kind") or ""):
@@ -493,7 +520,7 @@ def create_app(cfg: Config, poller: Poller):
         # gate, so it reports monitor-only instead of offering buttons that
         # would do nothing.
         live = getattr(getattr(poller, "router", None), "features", None) or {}
-        is_zlt = kind != "zte"
+        is_zlt = kind not in ("zte", "pt10")
         feats = {k: is_zlt and bool(live.get(k, True))
                  for k in ("zlt", "vouchers", "portal")}
         return jsonify({

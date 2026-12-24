@@ -521,12 +521,21 @@ ZTE_ROOT_MARKERS = (
     "_sessionTOKEN", "logintoken_lua.lua", "Frm_Username",
     "login_sec.gch", "ZTE web server",
 )
+PT10_ROOT_MARKERS = (
+    "MTN Broadband 5G Router PT10",
+    "Router PT10",
+    "PasswordEncrypt()",
+    "/pub/js/subpage.js",
+    "js/jsencrypt.js",
+    "dataapi.xml",
+)
+SUPPORTED_KINDS = ("zlt", "zte", "pt10")
 ZLT_KEYS = {"sessionid", "buffer", "token", "boot_time",
             "netx_login_time", "success"}
 
 
 def probe_kind(ip, timeout=2.0, known=""):
-    """(port80_open, kind) with kind in {'zlt', 'zte', ''}.
+    """(port80_open, kind) with kind in {'zlt', 'zte', 'pt10', ''}.
 
     `known` (the stored router_kind after the first successful login)
     short-circuits the fingerprint to a bare TCP check.
@@ -537,7 +546,7 @@ def probe_kind(ip, timeout=2.0, known=""):
         s.close()
     except OSError:
         return False, (known or "")
-    if known in ("zlt", "zte"):
+    if known in SUPPORTED_KINDS:
         return True, known
     try:  # ZLT handshake first (today's default platform)
         resp = OduRouter(ip=ip, timeout=timeout).build(232, "GET")
@@ -556,10 +565,16 @@ def probe_kind(ip, timeout=2.0, known=""):
             return True, "zlt"
     except Exception:
         pass
-    try:  # ZTE LuQUID: the root page fingerprints itself
-        page = requests.get(f"http://{ip}/", timeout=timeout).text
+    try:  # ZTE LuQUID or MTN PT10 (GoAhead-http): root page fingerprints itself
+        resp = requests.get(f"http://{ip}/", timeout=timeout, allow_redirects=True)
+        page = resp.text or ""
+        srv = (resp.headers.get("Server") or "").lower()
         if any(m in page for m in ZTE_ROOT_MARKERS):
             return True, "zte"
+        if any(m in page for m in PT10_ROOT_MARKERS) or (
+            "goahead" in srv and ("pubkey" in page.lower() or "pt10" in page.lower())
+        ):
+            return True, "pt10"
     except Exception:
         pass
     return True, ""
@@ -573,12 +588,16 @@ def open_router(ip="192.168.0.1", username="admin", password="", timeout=10,
     still gets an OduRouter, so login() reports the reachability error
     exactly as before (preserves today's behavior everywhere).
     """
-    if kind not in ("zlt", "zte"):
+    if kind not in SUPPORTED_KINDS:
         _tcp, kind = probe_kind(ip, timeout=min(float(timeout), 2.0))
     if kind == "zte":
         from .router_zte import ZteRouter
         return ZteRouter(ip=ip, username=username, password=password,
                          timeout=timeout)
+    if kind == "pt10":
+        from .router_pt10 import PT10Router
+        return PT10Router(ip=ip, username=username, password=password,
+                          timeout=timeout)
     return OduRouter(ip=ip, username=username, password=password,
                      timeout=timeout)
 
@@ -657,6 +676,6 @@ def probe_gateways(timeout=1.0, configured=""):
             _, kind = probe_kind(ip, timeout=max(timeout, 2.0), known="")
         except Exception:
             kind = ""
-        if kind in ("zlt", "zte"):
+        if kind in SUPPORTED_KINDS:
             return ip, kind
     return "", ""
