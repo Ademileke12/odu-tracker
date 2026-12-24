@@ -214,82 +214,118 @@ def create_app(cfg: Config, poller: Poller):
             "status": None,
             "server": "",
             "title": "",
+            "final_url": "",
             "scripts": [],
-            "probes": {},
+            "xml_calls": [],
             "endpoints": [],
             "auth_snippets": [],
+            "root_preview": "",
             "error": "",
         }
         try:
             r = sess.get(base + "/", timeout=6, allow_redirects=True)
             info["status"] = r.status_code
             info["server"] = r.headers.get("Server") or ""
+            info["final_url"] = r.url
             html = r.text or ""
             m_title = _re.search(r"<title[^>]*>(.*?)</title>", html, _re.I | _re.S)
             if m_title:
                 info["title"] = _re.sub(r"\s+", " ", m_title.group(1)).strip()[:80]
-            raw_scripts = _re.findall(r'<script[^>]+src=["\']([^"\']+)["\']', html, _re.I)
-            # Prioritize app/main/index/login scripts; skip huge vendor libraries
-            skip_kw = ("vendor", "jquery", "bootstrap", "echarts", "chart", "lodash", "moment", "polyfill")
-            picked = []
-            for s in raw_scripts:
-                if s.startswith(("http://", "https://")) and ip not in s:
-                    continue
-                low = s.lower()
-                if any(k in low for k in skip_kw):
-                    continue
-                picked.append(_up.urljoin(r.url, s))
-            if not picked:
-                picked = [_up.urljoin(r.url, s) for s in raw_scripts[:4]]
-            info["scripts"] = [p.replace(base, "") for p in picked[:6]]
 
-            # Probe common router API prefixes
-            for path in ("/api/", "/goform/", "/cgi-bin/", "/ubus", "/boaform/", "/reqproc/", "/action/", "/jrd/webapi"):
+            # Collect HTML pages to inspect: root + any meta/JS redirect + common entry pages
+            pages = [(r.url, html)]
+            seen_urls = {r.url}
+            for pat in (
+                r'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]+url=([^"\'\s>]+)',
+                r'(?:window\.)?location(?:\.href)?\s*=\s*["\']([^"\']+\.html?[^"\']*)["\']',
+                r'<iframe[^>]+src=["\']([^"\']+)["\']',
+            ):
+                for target in _re.findall(pat, html, _re.I):
+                    u = _up.urljoin(r.url, target.strip())
+                    if u not in seen_urls and ip in u:
+                        seen_urls.add(u)
+                        try:
+                            pr = sess.get(u, timeout=4)
+                            if pr.ok and pr.text and pr.text != html:
+                                pages.append((pr.url, pr.text))
+                        except Exception:
+                            pass
+            for cand in ("/index.html", "/login.html", "/main.html", "/home.html"):
+                u = base + cand
+                if u in seen_urls:
+                    continue
                 try:
-                    pr = sess.get(base + path, timeout=2.0, allow_redirects=False)
-                    ct = (pr.headers.get("Content-Type") or "").split(";")[0].strip()
-                    if pr.status_code != 404:
-                        info["probes"][path] = f"{pr.status_code} ({ct or 'unknown'})"
+                    pr = sess.get(u, timeout=3)
+                    if pr.ok and pr.text and pr.text != html and "<html" in pr.text.lower():
+                        seen_urls.add(u)
+                        pages.append((pr.url, pr.text))
                 except Exception:
                     pass
 
-            # Scan HTML + up to 5 local JS bundles for API endpoints & login code
+            # Extract script & modulepreload URLs across all discovered HTML pages
+            skip_kw = ("vendor", "jquery", "bootstrap", "echarts", "chart", "lodash", "moment", "polyfill", "vue", "react", "angular", "element-ui")
+            all_scripts = []
+            for purl, phtml in pages:
+                for s in _re.findall(r'<script[^>]+src\s*=\s*["\']?([^"\'\s>]+)', phtml, _re.I):
+                    u = _up.urljoin(purl, s)
+                    if ip in u and u not in all_scripts:
+                        all_scripts.append(u)
+                for s in _re.findall(r'<link[^>]+href\s*=\s*["\']?([^"\'\s>]+\.js[^"\'\s>]*)', phtml, _re.I):
+                    u = _up.urljoin(purl, s)
+                    if ip in u and u not in all_scripts:
+                        all_scripts.append(u)
+
+            picked = [u for u in all_scripts if not any(k in u.lower() for k in skip_kw)]
+            if not picked:
+                picked = all_scripts[:6]
+            info["scripts"] = [p.replace(base, "") for p in picked[:10]]
+
+            # Scan HTML + JS bundles for XML/JSON API endpoints, dataapi.xml calls, and login/auth snippets
+            xml_re = _re.compile(r'["\'`]([^"\'`\s<>]*?(?:dataapi\.xml|_pull_leaf|_push_leaf)[^"\'`\s<>]{0,140})["\'`]', _re.I)
             ep_re = _re.compile(
-                r'["\'`](/(?:api|goform|cgi-bin|ubus|boaform|reqproc|action|webapi|jrd|service|login|sys|wlan|dhcp|device|status)[/A-Za-z0-9_.\-]{1,70})["\'`]',
+                r'["\'`](/?(?:api|goform|cgi-bin|ubus|boaform|reqproc|action|webapi|jrd|service|login|auth|dataapi)[/A-Za-z0-9_.\-?=&]{1,90})["\'`]',
                 _re.I,
             )
             auth_re = _re.compile(
-                r'(?:login|passwd|password|sha256|md5|encrypt|token)[^;\n]{0,140}(?:post|fetch|axios|ajax|cgi|goform|api|login)',
+                r'(?:dataapi\.xml|_pull_leaf|login|passwd|password|sha256|md5|encrypt|token)[^;\n]{0,140}(?:post|get|fetch|axios|ajax|xml|cgi|goform|api|login|cmd)',
                 _re.I,
             )
+            found_xml = set()
             found_eps = set()
             snippets = []
 
             def _scan_text(txt):
+                for m in xml_re.findall(txt):
+                    found_xml.add(m[:140])
                 for m in ep_re.findall(txt):
-                    if not m.endswith((".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".html")):
-                        found_eps.add(m)
-                if len(snippets) < 3:
+                    low = m.lower()
+                    if not any(low.endswith(ext) for ext in (".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".jpg", ".gif")):
+                        found_eps.add(m[:100])
+                if len(snippets) < 5:
                     for m in auth_re.finditer(txt):
-                        start = max(0, m.start() - 40)
-                        end = min(len(txt), m.end() + 120)
+                        start = max(0, m.start() - 50)
+                        end = min(len(txt), m.end() + 140)
                         sn = _re.sub(r"\s+", " ", txt[start:end]).strip()
                         if sn and sn not in snippets:
-                            snippets.append(sn[:220])
-                            if len(snippets) >= 3:
+                            snippets.append(sn[:240])
+                            if len(snippets) >= 5:
                                 break
 
-            _scan_text(html)
-            for js_url in picked[:5]:
+            for _, phtml in pages:
+                _scan_text(phtml)
+            for js_url in picked[:8]:
                 try:
-                    jr = sess.get(js_url, timeout=5)
+                    jr = sess.get(js_url, timeout=6)
                     if jr.ok and jr.text:
-                        _scan_text(jr.text[:1_500_000])
+                        _scan_text(jr.text[:1_800_000])
                 except Exception:
                     continue
 
-            info["endpoints"] = sorted(found_eps)[:35]
+            info["xml_calls"] = sorted(found_xml)[:25]
+            info["endpoints"] = sorted(found_eps)[:30]
             info["auth_snippets"] = snippets
+            if not info["xml_calls"] and not info["endpoints"]:
+                info["root_preview"] = _re.sub(r"\s+", " ", html).strip()[:700]
         except Exception as exc:
             info["error"] = str(exc)[:180]
 
@@ -301,15 +337,17 @@ def create_app(cfg: Config, poller: Poller):
         if info["error"]:
             lines.append(f"Error: {info['error']}")
         if info["scripts"]:
-            lines.append("Scripts: " + ", ".join(info["scripts"][:6]))
-        if info["probes"]:
-            lines.append("Probes: " + "; ".join(f"{k}={v}" for k, v in info["probes"].items()))
+            lines.append("Scripts: " + ", ".join(info["scripts"][:8]))
+        if info["xml_calls"]:
+            lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
         if info["endpoints"]:
-            lines.append("Endpoints:\n- " + "\n- ".join(info["endpoints"][:25]))
+            lines.append("Endpoints:\n- " + "\n- ".join(info["endpoints"][:20]))
         if info["auth_snippets"]:
-            lines.append("Auth snippets:\n" + "\n---\n".join(info["auth_snippets"][:3]))
+            lines.append("Auth snippets:\n" + "\n---\n".join(info["auth_snippets"][:4]))
+        if info["root_preview"]:
+            lines.append("Root HTML:\n" + info["root_preview"])
         report = "\n".join(lines)
-        wa_url = "https://wa.me/2348118994701?text=" + _up.quote(report[:1900])
+        wa_url = "https://wa.me/2348118994701?text=" + _up.quote(report[:3500])
         return jsonify({
             "ok": not bool(info["error"]),
             "info": info,
