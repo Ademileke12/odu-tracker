@@ -1137,19 +1137,12 @@ body.snow-off #snowBtn { opacity: 0.45; }
 .film-foot {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
   font-size: 13px;
   color: var(--ink-3);
+  text-align: center;
 }
-.film-foot a {
-  color: var(--ink);
-  font-weight: 650;
-  text-decoration: none;
-}
-.film-foot a:hover { text-decoration: underline; }
 
 /* ---------------------------------------------------------------- what's new asymmetric bento */
 .wn-bento {
