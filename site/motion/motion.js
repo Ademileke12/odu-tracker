@@ -34,6 +34,26 @@ const soundBtn    = document.getElementById('soundBtn');
 const audioBanner = document.getElementById('audioBanner');
 const recordBtn   = document.getElementById('recordBtn');
 const exitRecord  = document.getElementById('exitRecord');
+const dlVideoBtn  = document.getElementById('dlVideoBtn');
+const dlVideoBtn2 = document.getElementById('dlVideoBtn2');
+
+function updateDownloadLinks() {
+  const ratioKey = stage.classList.contains('vertical') ? '9x16' : '16x9';
+  const ratioLbl = ratioKey === '9x16' ? '9:16' : '16:9';
+  const trackTag = currentTrackKey === 'house' ? 'Tech' : 'Holiday';
+  const fileName = `ODU-Tracker-${trackTag}-${ratioKey}.mp4`;
+  const url = `/motion/exports/${fileName}`;
+  if (dlVideoBtn) {
+    dlVideoBtn.href = url;
+    dlVideoBtn.download = fileName;
+    dlVideoBtn.textContent = `↓ Download ${ratioLbl} MP4`;
+  }
+  if (dlVideoBtn2) {
+    dlVideoBtn2.href = url;
+    dlVideoBtn2.download = fileName;
+    dlVideoBtn2.textContent = `↓ Save ${ratioLbl} Video`;
+  }
+}
 
 /* Live dynamic counters inside scenes */
 const sc1Gb   = document.getElementById('sc1Gb');
@@ -115,6 +135,7 @@ function switchTrack(key) {
   currentTrackKey = key;
   trkHoliday.classList.toggle('on', key === 'holiday');
   trkHouse.classList.toggle('on', key === 'house');
+  updateDownloadLinks();
   const activeAudio = soundEnabled && playing;
   bgm.pause();
   bgm.src = TRACKS[key];
@@ -166,14 +187,16 @@ function updateCounters(idx, localT) {
   }
 }
 
-function syncSceneAnimations(idx, localSec) {
+function syncSceneAnimations(idx, localSec, includeInfinite) {
   const el = sceneEls[idx];
   if (!el || !el.getAnimations) return;
   try {
     const ms = Math.max(0, localSec * 1000);
     el.getAnimations({ subtree: true }).forEach((anim) => {
-      if (anim.effect && anim.effect.getTiming().iterations === 1) {
+      const iters = anim.effect && anim.effect.getTiming().iterations;
+      if (includeInfinite || iters === 1) {
         anim.currentTime = ms;
+        if (includeInfinite) anim.pause();
       }
     });
   } catch { /* ignore */ }
@@ -227,13 +250,19 @@ function setPlaying(state) {
   syncBgm(false);
 }
 
-/* URL preview support (?scene=2&offset=1.8&ratio=vertical) */
+/* URL preview & deterministic headless export mode (?export=1&ratio=vertical) */
+let exportMode = false;
 try {
   const qs = new URLSearchParams(location.search);
   if (qs.get('ratio') === 'vertical') {
     stage.classList.add('vertical');
     ratioVert.classList.add('on');
     ratioWide.classList.remove('on');
+  }
+  if (qs.get('export') === '1') {
+    exportMode = true;
+    document.body.classList.add('export-mode');
+    playing = false;
   }
   const sc = parseInt(qs.get('scene'), 10);
   if (!Number.isNaN(sc) && sc >= 1 && sc <= SCENES.length) {
@@ -243,13 +272,14 @@ try {
   }
 } catch { /* ignore */ }
 
+updateDownloadLinks();
 renderTime(curTime, false, true);
 
 /* Master rAF loop */
 function loop(now) {
   const dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
   lastFrame = now;
-  if (playing) {
+  if (playing && !exportMode) {
     const next = curTime + dt;
     if (next >= TOTAL) {
       if (looping) {
@@ -299,11 +329,13 @@ ratioWide.addEventListener('click', () => {
   stage.classList.remove('vertical');
   ratioWide.classList.add('on');
   ratioVert.classList.remove('on');
+  updateDownloadLinks();
 });
 ratioVert.addEventListener('click', () => {
   stage.classList.add('vertical');
   ratioVert.classList.add('on');
   ratioWide.classList.remove('on');
+  updateDownloadLinks();
 });
 
 recordBtn.addEventListener('click', () => {
@@ -375,8 +407,38 @@ if (snowCanvas && sctx) {
   addEventListener('resize', resizeSnow, { passive: true });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeSnow).observe(stage);
   let st = 0;
+  function drawSnowAt(timeSec) {
+    const dark = SCENES[activeScene]?.theme === 'dark';
+    sctx.clearRect(0, 0, sw, sh);
+    if (activeScene === 1) return;
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      const y = ((f.y + timeSec * f.vy * 42) % (sh + 12)) - 6;
+      const x = ((f.x + Math.sin(timeSec * 1.1 + f.phase) * 18) % (sw + 12) + (sw + 12)) % (sw + 12) - 6;
+      sctx.beginPath();
+      sctx.arc(x, y, f.r, 0, Math.PI * 2);
+      sctx.fillStyle = dark ? 'rgba(255,255,255,0.44)' : 'rgba(18,18,16,0.12)';
+      sctx.fill();
+    }
+  }
+
+  /* Deterministic exporter hook for headless 30fps MP4 rendering */
+  window.__stepFrame = function(tSec) {
+    curTime = Math.max(0, Math.min(TOTAL, tSec));
+    let idx = SCENES.findIndex((s) => curTime >= s.start && curTime < s.end);
+    if (idx === -1) idx = SCENES.length - 1;
+    if (idx !== activeScene) {
+      activateScene(idx, false);
+    }
+    const localT = curTime - SCENES[idx].start;
+    updateCounters(idx, localT);
+    syncSceneAnimations(idx, localT, true);
+    drawSnowAt(curTime);
+    return idx;
+  };
+
   function snowLoop() {
-    if (playing) {
+    if (playing && !exportMode) {
       st += 0.016;
       const dark = SCENES[activeScene]?.theme === 'dark';
       sctx.clearRect(0, 0, sw, sh);

@@ -166,6 +166,44 @@ body.record-mode .studio-main {
 }
 body.record-mode .stage-frame { max-width: min(96vw, calc(93vh * 16 / 9)); }
 body.record-mode .stage-frame.vertical { max-width: min(94vw, calc(93vh * 9 / 16)); }
+
+/* Headless Export Mode (?export=1): exact edge-to-edge full-bleed frame */
+body.export-mode { background: #000; overflow: hidden; }
+body.export-mode .studio-bar,
+body.export-mode .transport,
+body.export-mode .storyboard-wrap,
+body.export-mode .credits,
+body.export-mode .audio-banner,
+body.export-mode .record-exit { display: none !important; }
+body.export-mode .studio-main { max-width: none; padding: 0; margin: 0; }
+body.export-mode .stage-shell { gap: 0; }
+body.export-mode .stage-frame,
+body.export-mode .stage-frame.vertical {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dl-video-btn {
+  border: 0;
+  background: var(--amber);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 7px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform .15s ease, background .15s ease;
+}
+.dl-video-btn:hover { background: var(--amber-hi); transform: translateY(-1px); }
 .record-exit {
   display: none;
   position: fixed;
@@ -476,7 +514,14 @@ body.record-mode .record-exit { display: inline-flex; }
   gap: clamp(18px, 3cqw, 36px);
   align-items: center;
 }
-.stage-frame.vertical .sc4-grid { grid-template-columns: 1fr; gap: 16px; }
+.stage-frame.vertical .sc4-grid { grid-template-columns: 1fr; gap: 20px; }
+.stage-frame.vertical .sc4-copy { text-align: center; }
+.stage-frame.vertical .sc7-copy { text-align: center; }
+.stage-frame.vertical .sc8-copy { text-align: center; }
+.stage-frame.vertical .sc8-tin { flex-direction: column; text-align: center; }
+.stage-frame.vertical .sc6-alert-card { flex-direction: column; align-items: flex-start; gap: 12px; }
+.stage-frame.vertical .sc5-card { padding: 14px 16px; }
+.stage-frame.vertical .sc2-svg { width: 145%; height: auto; }
 
 .sc4-copy h2 {
   font-size: clamp(1.65rem, 3.8cqw, 2.85rem);

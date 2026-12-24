@@ -125,6 +125,7 @@
         </div>
 
         <div class="hero-os-strip">
+          <a href="#film">▶ Watch 28s Film</a>
           <a href="#download" data-jump-router="mtn">MTN 5G ODU</a>
           <a href="#fibrex" data-jump-router="fibrex">MTN FibreX</a>
           <a href="#airtel" data-jump-router="airtel">Airtel ODU</a>
@@ -336,6 +337,46 @@
       </div>
     </section>
   </div>
+
+  <!-- ================================================ holiday film video showcase -->
+  <section id="film" class="section film-section">
+    <div class="sec-head">
+      <div class="sec-head-copy">
+        <div class="sec-label">Holiday Commercial · 28 Seconds</div>
+        <h2 class="sec-title">See ODU Tracker <span class="serif-i">in motion.</span></h2>
+        <p class="sec-sub">Watch the full 10-scene Christmas edition film with sound, switch between desktop widescreen and TikTok/Reels portrait, or save the MP4 ready to share.</p>
+      </div>
+      <div class="film-controls">
+        <div class="film-seg" role="group" aria-label="Video screen size">
+          <button type="button" class="on" id="filmWide" data-fratio="16x9">16:9 Wide</button>
+          <button type="button" id="filmVert" data-fratio="9x16">9:16 Reels</button>
+        </div>
+        <a class="btn btn-primary film-dl" id="filmDlBtn" href="/motion/exports/ODU-Tracker-Holiday-16x9.mp4" download="ODU-Tracker-Holiday-16x9.mp4">
+          <svg class="ico ico-sm"><use href="#ic-download"/></svg>
+          Download 16:9 MP4
+        </a>
+      </div>
+    </div>
+
+    <div class="film-stage-wrap">
+      <div class="film-frame" id="filmFrame">
+        <video id="homeFilm" playsinline preload="metadata" poster="/motion/exports/film-poster.jpg">
+          <source id="homeFilmSrc" src="/motion/exports/ODU-Tracker-Holiday-16x9.mp4" type="video/mp4">
+        </video>
+        <button type="button" class="film-overlay" id="filmPlayBtn" aria-label="Play 28-second ODU Tracker Holiday Film">
+          <span class="film-play-circle">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
+          </span>
+          <span class="film-play-label">Watch 28s Holiday Film · With Sound</span>
+        </button>
+      </div>
+
+      <div class="film-foot">
+        <span>Ready for WhatsApp Status, TikTok, Reels &amp; YouTube</span>
+        <a href="/motion">Open Interactive Motion Studio &amp; Tech Track →</a>
+      </div>
+    </div>
+  </section>
 
   <!-- ================================================ what's new asymmetric bento -->
   <section id="whatsnew" class="section">

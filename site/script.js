@@ -475,6 +475,52 @@ function disengageBoost() {
   syncRouterHash();
   addEventListener('hashchange', syncRouterHash);
 
+  /* Main-Site Holiday Film Player (16:9 Wide & 9:16 Reels + matching MP4 download) */
+  const filmVideo = document.getElementById('homeFilm');
+  const filmSrc   = document.getElementById('homeFilmSrc');
+  const filmFrame = document.getElementById('filmFrame');
+  const filmPlay  = document.getElementById('filmPlayBtn');
+  const filmDl    = document.getElementById('filmDlBtn');
+  const filmBtns  = [...document.querySelectorAll('[data-fratio]')];
+
+  if (filmVideo && filmSrc && filmFrame) {
+    function playFilm() {
+      filmPlay?.classList.add('gone');
+      filmVideo.controls = true;
+      filmVideo.play().catch(() => {});
+    }
+    filmPlay?.addEventListener('click', playFilm);
+    filmVideo.addEventListener('ended', () => {
+      filmPlay?.classList.remove('gone');
+    });
+
+    filmBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ratio = btn.dataset.fratio; // '16x9' or '9x16'
+        const isVert = ratio === '9x16';
+        filmBtns.forEach((b) => b.classList.toggle('on', b === btn));
+        filmFrame.classList.toggle('vertical', isVert);
+
+        const file = `ODU-Tracker-Holiday-${ratio}.mp4`;
+        const url = `/motion/exports/${file}`;
+        const wasPlaying = !filmVideo.paused && !filmVideo.ended;
+        filmVideo.poster = isVert ? '/motion/exports/film-poster-9x16.jpg' : '/motion/exports/film-poster.jpg';
+        filmSrc.src = url;
+        filmVideo.load();
+        if (wasPlaying) {
+          filmVideo.play().catch(() => {});
+        } else {
+          filmPlay?.classList.remove('gone');
+        }
+        if (filmDl) {
+          filmDl.href = url;
+          filmDl.download = file;
+          filmDl.innerHTML = `<svg class="ico ico-sm"><use href="#ic-download"/></svg> Download ${isVert ? '9:16' : '16:9'} MP4`;
+        }
+      });
+    });
+  }
+
   /* Floating Quick-Jump Rail */
   const floatNav = document.getElementById('floatNav');
   if (floatNav) {
