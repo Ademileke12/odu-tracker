@@ -1,21 +1,22 @@
-/* ODU Tracker 13.5s Swiss Brand Motion Film + Real Mixkit Music & SFX Engine */
+/* ODU Tracker 28.5s Original Christmas Motion Film + Real Mixkit Audio Engine */
 'use strict';
 
-const BEATS = [
-  { start: 0.0,  end: 1.6,  title: 'Beat 01 · Wordmark Stroke Intro',   theme: 'light', sfx: null      },
-  { start: 1.6,  end: 3.2,  title: 'Beat 02 · Macro Vector Blueprint',  theme: 'dark',  sfx: 'whoosh'  },
-  { start: 3.2,  end: 4.7,  title: 'Beat 03 · Interlocking Rings',      theme: 'dark',  sfx: 'pop'     },
-  { start: 4.7,  end: 6.1,  title: 'Beat 04 · Winter Bokeh Match-Cut',  theme: 'dark',  sfx: 'whoosh'  },
-  { start: 6.1,  end: 7.8,  title: 'Beat 05 · Minimal Phone + Radar',   theme: 'light', sfx: 'pop'     },
-  { start: 7.8,  end: 9.3,  title: 'Beat 06 · Twin Telemetry Burst',    theme: 'dark',  sfx: 'pop'     },
-  { start: 9.3,  end: 10.8, title: 'Beat 07 · 3D Aurora Holiday Pass',  theme: 'light', sfx: 'whoosh'  },
-  { start: 10.8, end: 12.0, title: 'Beat 08 · Champagne Gold Tagline',  theme: 'light', sfx: 'pop'     },
-  { start: 12.0, end: 13.5, title: 'Beat 09 · Holiday Launch Finale',   theme: 'light', sfx: 'sparkle' },
+const SCENES = [
+  { start: 0.0,  end: 2.6,  title: 'Scene 01 · The Data Drain',          theme: 'dark',  sfx: null      },
+  { start: 2.6,  end: 5.2,  title: 'Scene 02 · ODU Logo Blueprint',      theme: 'dark',  sfx: 'whoosh'  },
+  { start: 5.2,  end: 7.8,  title: 'Scene 03 · ODU Tracker Reveal',      theme: 'light', sfx: 'sparkle' },
+  { start: 7.8,  end: 10.8, title: 'Scene 04 · Live Usage & Burn-Rate',  theme: 'light', sfx: 'whoosh'  },
+  { start: 10.8, end: 13.8, title: 'Scene 05 · Nicknames & Bedtime',     theme: 'dark',  sfx: 'pop'     },
+  { start: 13.8, end: 16.6, title: 'Scene 06 · Threat & 1-Tap Soft Cut', theme: 'dark',  sfx: 'pop'     },
+  { start: 16.6, end: 19.6, title: 'Scene 07 · 5G Tower Alignment',      theme: 'dark',  sfx: 'whoosh'  },
+  { start: 19.6, end: 22.6, title: 'Scene 08 · Offline QR Vouchers',     theme: 'light', sfx: 'pop'     },
+  { start: 22.6, end: 25.2, title: 'Scene 09 · Every OS & PC Updates',   theme: 'dark',  sfx: 'whoosh'  },
+  { start: 25.2, end: 28.5, title: 'Scene 10 · ₦2,500 Holiday Finale',   theme: 'light', sfx: 'sparkle' },
 ];
-const TOTAL = BEATS[BEATS.length - 1].end;
+const TOTAL = SCENES[SCENES.length - 1].end;
 
 const stage       = document.getElementById('stage');
-const beatEls     = [...document.querySelectorAll('.beat')];
+const sceneEls    = [...document.querySelectorAll('.scene')];
 const sbCards     = [...document.querySelectorAll('.sb-card')];
 const scrubEl     = document.getElementById('scrubber');
 const scrubFill   = document.getElementById('scrubFill');
@@ -34,14 +35,21 @@ const audioBanner = document.getElementById('audioBanner');
 const recordBtn   = document.getElementById('recordBtn');
 const exitRecord  = document.getElementById('exitRecord');
 
-/* Draw beat divider ticks on timeline scrubber */
-BEATS.slice(1).forEach((b) => {
+/* Live dynamic counters inside scenes */
+const sc1Gb   = document.getElementById('sc1Gb');
+const sc4Gb   = document.getElementById('sc4Gb');
+const sc6Btn  = document.getElementById('sc6Btn');
+const sc7Dbm  = document.getElementById('sc7Dbm');
+const sc7Mbps = document.getElementById('sc7Mbps');
+const sc8Rev  = document.getElementById('sc8Rev');
+
+SCENES.slice(1).forEach((s) => {
   const m = document.createElement('i');
-  m.style.left = ((b.start / TOTAL) * 100).toFixed(2) + '%';
+  m.style.left = ((s.start / TOTAL) * 100).toFixed(2) + '%';
   scrubMarks.appendChild(m);
 });
 
-/* Real Royalty-Free Mixkit Music & SFX Players */
+/* Real Royalty-Free Mixkit Audio Engine */
 const TRACKS = {
   holiday: '/motion/audio/holiday-groove.mp3',
   house:   '/motion/audio/tech-house.mp3',
@@ -70,16 +78,12 @@ function fireSfx(key) {
 }
 
 function syncBgm(forceSeek) {
-  if (!soundEnabled) {
-    if (!bgm.paused) bgm.pause();
-    return;
-  }
-  if (!playing) {
+  if (!soundEnabled || !playing) {
     if (!bgm.paused) bgm.pause();
     return;
   }
   try {
-    if (forceSeek || Math.abs((bgm.currentTime || 0) - curTime) > 0.28) {
+    if (forceSeek || Math.abs((bgm.currentTime || 0) - curTime) > 0.30) {
       bgm.currentTime = Math.min(curTime, Math.max(0, (bgm.duration || TOTAL) - 0.05));
     }
     if (bgm.paused) bgm.play().catch(() => {});
@@ -111,32 +115,59 @@ function switchTrack(key) {
   currentTrackKey = key;
   trkHoliday.classList.toggle('on', key === 'holiday');
   trkHouse.classList.toggle('on', key === 'house');
-  const wasPlayingAudio = soundEnabled && playing;
+  const activeAudio = soundEnabled && playing;
   bgm.pause();
   bgm.src = TRACKS[key];
   bgm.load();
-  if (wasPlayingAudio) {
+  if (activeAudio) {
     bgm.addEventListener('canplay', () => syncBgm(true), { once: true });
     bgm.play().catch(() => {});
   }
 }
 
-/* Playback timeline state */
+/* Playback Timeline */
 let playing = true;
 let looping = true;
 let curTime = 0;
-let activeBeat = -1;
+let activeScene = -1;
 let lastFrame = performance.now();
 
 function formatTime(sec) {
   const s = Math.max(0, Math.min(TOTAL, sec));
-  const whole = Math.floor(s);
-  const tenths = Math.floor((s - whole) * 10);
-  return '00:' + String(whole).padStart(2, '0') + '.' + tenths;
+  const w = Math.floor(s);
+  const t = Math.floor((s - w) * 10);
+  return '00:' + String(w).padStart(2, '0') + '.' + t;
 }
 
-function syncBeatAnimations(idx, localSec) {
-  const el = beatEls[idx];
+function easeOutCubic(x) {
+  const c = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function updateCounters(idx, localT) {
+  if (idx === 0 && sc1Gb) {
+    const p = Math.max(0, Math.min(1, (localT - 0.15) / 1.65));
+    const val = 100 * (1 - p * p);
+    sc1Gb.textContent = val.toFixed(1);
+    sc1Gb.classList.toggle('crit', val < 18);
+  } else if (idx === 3 && sc4Gb) {
+    const p = easeOutCubic((localT - 0.35) / 1.35);
+    sc4Gb.textContent = (p * 84.2).toFixed(1);
+  } else if (idx === 5 && sc6Btn) {
+    sc6Btn.textContent = localT >= 1.45 ? 'PAUSED · 1H' : 'SOFT CUT · 1H';
+  } else if (idx === 6) {
+    const sig = easeOutCubic((localT - 0.30) / 1.65);
+    if (sc7Dbm) sc7Dbm.textContent = Math.round(-98 + sig * 26) + ' dBm';
+    const spd = easeOutCubic((localT - 0.40) / 1.50);
+    if (sc7Mbps) sc7Mbps.textContent = (spd * 128.4).toFixed(1);
+  } else if (idx === 7 && sc8Rev) {
+    const rp = easeOutCubic((localT - 0.85) / 1.35);
+    sc8Rev.textContent = '₦' + (Math.round(rp * 56) * 1000).toLocaleString('en-NG');
+  }
+}
+
+function syncSceneAnimations(idx, localSec) {
+  const el = sceneEls[idx];
   if (!el || !el.getAnimations) return;
   try {
     const ms = Math.max(0, localSec * 1000);
@@ -148,10 +179,10 @@ function syncBeatAnimations(idx, localSec) {
   } catch { /* ignore */ }
 }
 
-function activateBeat(idx, allowSfx) {
-  if (idx === activeBeat) return;
-  activeBeat = idx;
-  beatEls.forEach((el, k) => {
+function activateScene(idx, allowSfx) {
+  if (idx === activeScene) return;
+  activeScene = idx;
+  sceneEls.forEach((el, k) => {
     if (k === idx) {
       el.classList.remove('active');
       void el.offsetWidth;
@@ -161,27 +192,28 @@ function activateBeat(idx, allowSfx) {
     }
   });
   sbCards.forEach((c, k) => c.classList.toggle('active', k === idx));
-  sceneLabel.textContent = BEATS[idx].title;
-  if (allowSfx && BEATS[idx].sfx) fireSfx(BEATS[idx].sfx);
+  sceneLabel.textContent = SCENES[idx].title;
+  if (allowSfx && SCENES[idx].sfx) fireSfx(SCENES[idx].sfx);
 }
 
 function renderTime(t, allowSfx, forceSyncAnim) {
   curTime = Math.max(0, Math.min(TOTAL, t));
-  let idx = BEATS.findIndex((b) => curTime >= b.start && curTime < b.end);
-  if (idx === -1) idx = BEATS.length - 1;
+  let idx = SCENES.findIndex((s) => curTime >= s.start && curTime < s.end);
+  if (idx === -1) idx = SCENES.length - 1;
 
-  const changed = idx !== activeBeat;
-  activateBeat(idx, allowSfx);
-  const localT = curTime - BEATS[idx].start;
+  const changed = idx !== activeScene;
+  activateScene(idx, allowSfx);
+  const localT = curTime - SCENES[idx].start;
+  updateCounters(idx, localT);
   if (forceSyncAnim || (changed && localT > 0.12)) {
-    syncBeatAnimations(idx, localT);
+    syncSceneAnimations(idx, localT);
   }
   scrubFill.style.width = ((curTime / TOTAL) * 100).toFixed(2) + '%';
   timeNowEl.textContent = formatTime(curTime);
 }
 
 function seekToTime(sec, forceBgm) {
-  activeBeat = -1;
+  activeScene = -1;
   renderTime(sec, false, true);
   lastFrame = performance.now();
   if (forceBgm) syncBgm(true);
@@ -195,7 +227,7 @@ function setPlaying(state) {
   syncBgm(false);
 }
 
-/* URL query preview support (?beat=2&offset=0.9&ratio=vertical) */
+/* URL preview support (?scene=2&offset=1.8&ratio=vertical) */
 try {
   const qs = new URLSearchParams(location.search);
   if (qs.get('ratio') === 'vertical') {
@@ -203,10 +235,10 @@ try {
     ratioVert.classList.add('on');
     ratioWide.classList.remove('on');
   }
-  const b = parseInt(qs.get('beat'), 10);
-  if (!Number.isNaN(b) && b >= 1 && b <= BEATS.length) {
+  const sc = parseInt(qs.get('scene'), 10);
+  if (!Number.isNaN(sc) && sc >= 1 && sc <= SCENES.length) {
     const off = parseFloat(qs.get('offset') || '0.02') || 0.02;
-    curTime = BEATS[b - 1].start + Math.max(0.02, off);
+    curTime = SCENES[sc - 1].start + Math.max(0.02, off);
     audioBanner?.classList.add('hidden');
   }
 } catch { /* ignore */ }
@@ -218,11 +250,10 @@ function loop(now) {
   const dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
   lastFrame = now;
   if (playing) {
-    let next = curTime + dt;
+    const next = curTime + dt;
     if (next >= TOTAL) {
       if (looping) {
-        activeBeat = -1;
-        next = 0;
+        activeScene = -1;
         renderTime(0, true, false);
         syncBgm(true);
       } else {
@@ -238,7 +269,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-/* UI Event Listeners */
+/* Controls */
 audioBanner?.addEventListener('click', () => enableSound(true));
 soundBtn.addEventListener('click', () => (soundEnabled ? disableSound() : enableSound(false)));
 trkHoliday.addEventListener('click', () => { switchTrack('holiday'); if (!soundEnabled) enableSound(true); });
@@ -280,14 +311,12 @@ recordBtn.addEventListener('click', () => {
   if (!soundEnabled) enableSound(true);
   else { seekToTime(0, true); setPlaying(true); }
 });
-exitRecord.addEventListener('click', () => {
-  document.body.classList.remove('record-mode');
-});
+exitRecord.addEventListener('click', () => document.body.classList.remove('record-mode'));
 
 sbCards.forEach((btn) => {
   btn.addEventListener('click', () => {
     const idx = parseInt(btn.dataset.jump, 10);
-    seekToTime(BEATS[idx].start + 0.02, true);
+    seekToTime(SCENES[idx].start + 0.02, true);
     if (!playing) setPlaying(true);
   });
 });
@@ -305,12 +334,15 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'm' || e.key === 'M') { soundBtn.click(); }
   else if (e.key === 'Escape') { document.body.classList.remove('record-mode'); }
   else if (e.key >= '1' && e.key <= '9') {
-    const idx = parseInt(e.key, 10) - 1;
-    if (BEATS[idx]) { seekToTime(BEATS[idx].start + 0.02, true); if (!playing) setPlaying(true); }
+    seekToTime(SCENES[parseInt(e.key, 10) - 1].start + 0.02, true);
+    if (!playing) setPlaying(true);
+  } else if (e.key === '0') {
+    seekToTime(SCENES[9].start + 0.02, true);
+    if (!playing) setPlaying(true);
   }
 });
 
-/* Subtle Holiday Snow Dust inside Stage (adapts to light/dark beats, ResizeObserver-safe) */
+/* Subtle Stage Snowfall (ResizeObserver-safe, skips CAD Blueprint Scene 02) */
 const snowCanvas = document.getElementById('stageSnow');
 const sctx = snowCanvas ? snowCanvas.getContext('2d') : null;
 let sw = 0, sh = 0;
@@ -325,13 +357,13 @@ function resizeSnow() {
   snowCanvas.width = Math.round(sw * dpr);
   snowCanvas.height = Math.round(sh * dpr);
   sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const count = sw < 460 ? 22 : 34;
+  const count = sw < 460 ? 22 : 36;
   while (flakes.length < count) {
     flakes.push({
       x: Math.random() * sw,
       y: Math.random() * sh,
       r: 1.0 + Math.random() * 1.9,
-      vy: 0.35 + Math.random() * 0.75,
+      vy: 0.35 + Math.random() * 0.78,
       phase: Math.random() * Math.PI * 2,
     });
   }
@@ -341,17 +373,14 @@ function resizeSnow() {
 if (snowCanvas && sctx) {
   resizeSnow();
   addEventListener('resize', resizeSnow, { passive: true });
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(resizeSnow).observe(stage);
-  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeSnow).observe(stage);
   let st = 0;
   function snowLoop() {
     if (playing) {
       st += 0.016;
-      const dark = BEATS[activeBeat]?.theme === 'dark';
+      const dark = SCENES[activeScene]?.theme === 'dark';
       sctx.clearRect(0, 0, sw, sh);
-      // Keep beats 1 & 2 pure blueprint/editorial, soft snow from Beat 3 onwards
-      if (activeBeat >= 2) {
+      if (activeScene !== 1) {
         for (const f of flakes) {
           f.y += f.vy;
           f.x += Math.sin(st + f.phase) * 0.4;
@@ -360,7 +389,7 @@ if (snowCanvas && sctx) {
           if (f.x < -6) f.x = sw + 6;
           sctx.beginPath();
           sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          sctx.fillStyle = dark ? 'rgba(255,255,255,0.42)' : 'rgba(5,22,46,0.12)';
+          sctx.fillStyle = dark ? 'rgba(255,255,255,0.44)' : 'rgba(18,18,16,0.12)';
           sctx.fill();
         }
       }
