@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ODU Tracker · every GB, accounted for</title>
 <meta name="description" content="Install-and-use cockpit for the MTN Broadband 5G ODU (ZLT X28): month usage, live speed, device radar, threat alerts and on-demand speed tests · 100% local, zero cloud.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fdfbf7">
 <meta property="og:site_name" content="ODU Tracker">
-<meta property="og:title" content="ODU Tracker · every GB, accounted for">
-<meta property="og:description" content="Month usage, live speed, device radar, threat alerts & speed tests for the MTN 5G ODU. One installer, everything local.">
+<meta property="og:title" content="ODU Tracker · Christmas Edition · every GB, accounted for">
+<meta property="og:description" content="Month usage, live speed, device radar, threat alerts & speed tests for the MTN & Airtel 5G ODU. One installer, everything local.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23ffb632'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%230a0a0a' stroke-width='5.5'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round' stroke-dasharray='50 75.4' transform='rotate(-90 24 26)'/%3E%3Ccircle cx='24' cy='26' r='3' fill='%230a0a0a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="xmas">
+<canvas id="snowCanvas" aria-hidden="true"></canvas>
+<div class="xmas-lights" aria-hidden="true">
+  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  <i></i><i></i><i></i><i></i>
+</div>
 <!-- ================================================== vector icon sprite -->
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
   <symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-4.5L7 20"/></symbol>
@@ -38,46 +44,74 @@
   <symbol id="ic-mac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.6 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.8.7 1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.4-.1 0-2.5-1-2.5-3.5zM14.5 6.3c.6-.7 1-1.7.9-2.8-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.1z"/></symbol>
   <symbol id="ic-android" viewBox="0 0 24 24"><path d="M5 14a7 7 0 0 1 14 0v2H5v-2z"/><path d="M8.5 8L6.8 5.2M15.5 8l1.7-2.8"/><circle cx="9.5" cy="12" r=".9" fill="currentColor"/><circle cx="14.5" cy="12" r=".9" fill="currentColor"/></symbol>
   <symbol id="ic-chrome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.2M8.9 13.7L4.8 6.8M15 13.8l-4.2 7"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></symbol>
+  <symbol id="ic-snow" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></symbol>
+  <symbol id="ic-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+  <!-- Santa Hat reusable vector -->
+  <symbol id="ic-santa-hat" viewBox="0 0 64 52">
+    <path d="M10 38 C12 18, 28 6, 48 11 C40 16, 42 26, 48 36 Z" fill="#c81e3a"/>
+    <path d="M12 36 C16 20, 29 10, 44 12 C34 15, 25 24, 21 36 Z" fill="#e11d48" opacity=".6"/>
+    <rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.2"/>
+    <circle cx="52" cy="14" r="6.5" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.2"/>
+  </symbol>
 </svg>
 <div class="turbo-flash" id="turbo" aria-hidden="true"><span>BOOST ENGAGED</span></div>
 
 <!-- ================================================== top bar -->
 <header class="topbar">
-  <a class="brand" href="#top" title="ODU Tracker home">
-    <svg class="brand-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect width="48" height="48" rx="13" fill="#ffb632"/>
-      <circle cx="24" cy="26" r="12" fill="none" stroke="#0a0a0a" stroke-width="5.5"/>
-      <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
-      <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
-    </svg>
+  <a class="brand" href="#top" title="ODU Tracker · Merry Christmas!">
+    <span class="brand-wrap">
+      <svg class="logo-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>
+      <svg class="brand-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="48" height="48" rx="13" fill="#ffb632"/>
+        <circle cx="24" cy="26" r="12" fill="none" stroke="#0a0a0a" stroke-width="5.5"/>
+        <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
+        <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
+      </svg>
+    </span>
     <span class="brand-name">ODU<b>TRACKER</b></span>
   </a>
   <nav class="topnav" id="topnav">
     <a href="#features">Features</a>
     <a class="nw" href="#whatsnew">What's new <i class="nw-dot"></i></a>
-    <a href="updates.html">Updates</a>
     <a href="#pricing">Pricing</a>
     <a href="#download">Download</a>
-    <a href="#fibrex">FibreX</a>
-    <a href="#airtel">Airtel</a>
-    <a href="#how">How it works</a>
-    <a href="#support">Support</a>
+    <a href="#airtel">Airtel &amp; FibreX</a>
+    <a href="updates.html">Changelog</a>
   </nav>
   <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.7</span></span>
+  <button class="snow-btn" id="snowBtn" title="Toggle snow effect" aria-label="Toggle snow"><svg class="ico ico-sm"><use href="#ic-snow"/></svg></button>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
-  <a class="topbar-cta" href="updates.html">Updates</a>
+  <a class="topbar-cta xmas-cta" href="#download">Download</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
 </header>
 
-<!-- ================================================ release announcement -->
-<div class="newsbar" id="newsbar" data-rel="v2.1.0">
+<!-- ================================================ holiday announcement -->
+<div class="newsbar xmas-bar" id="newsbar" data-rel="v2.1.7-xmas">
   <a class="newsbar-in" href="#download">
-    <span class="newsbar-tag">NEW</span>
-    <b>v2.1.0 update</b>
-    <span class="newsbar-txt">Device nicknames &amp; schedules, data budget forecast, offline QR/WhatsApp voucher cards, 5G signal placement meter &amp; PC in-app auto-updates</span>
-    <span class="newsbar-go">Get v2.1.0 →</span>
+    <span class="newsbar-tag">HOLIDAY · <span class="ver-sync">v2.1.7</span></span>
+    <b>Merry Christmas from ODU Tracker!</b>
+    <span class="newsbar-txt">Obsidian &amp; Lumina UI, device nicknames &amp; schedules, QR vouchers, 5G signal meter, PC in-app updates &amp; Android fixes</span>
+    <span class="newsbar-go">Get <span class="ver-sync">v2.1.7</span> →</span>
   </a>
   <button class="newsbar-x" id="newsbarX" aria-label="Dismiss announcement">✕</button>
+</div>
+
+<div class="sleigh-track" aria-hidden="true">
+  <svg class="sleigh-fly" viewBox="0 0 180 34" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <!-- stylized Santa sleigh + reindeer silhouette -->
+    <path d="M12 24 C18 28, 38 28, 46 22 L42 15 L18 15 L14 21 Z M10 26 C18 32, 42 32, 52 24 L50 22 C41 29, 19 29, 12 24 Z"/>
+    <circle cx="28" cy="11" r="4"/>
+    <path d="M25 8 L33 6 L30 11 Z"/>
+    <path d="M46 20 L84 18 M84 18 L120 17" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <!-- Reindeer 1 -->
+    <path d="M84 19 L96 17 L102 12 L106 13 L103 18 L99 26 L96 26 L98 20 L88 21 L86 26 L83 26 Z"/>
+    <path d="M102 12 L100 6 M103 11 L106 7" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <!-- Reindeer 2 -->
+    <path d="M122 18 L134 16 L140 11 L144 12 L141 17 L137 25 L134 25 L136 19 L126 20 L124 25 L121 25 Z"/>
+    <path d="M140 11 L138 5 M141 10 L144 6" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <circle cx="145" cy="12" r="1.6" fill="#e11d48"/>
+  </svg>
 </div>
 
 <main id="top">
@@ -85,31 +119,31 @@
   <!-- ================================================== hero: feature deck -->
   <section class="hero">
     <div class="hero-copy">
+      <div class="xmas-badge"><svg class="ico ico-sm"><use href="#ic-sparkles"/></svg>CHRISTMAS EDITION · <span class="ver-sync">v2.1.7</span></div>
       <div class="slides reveal" id="slides" role="region" aria-label="What ODU Tracker does">
         <article class="slide on">
           <p class="badge"><i class="dot"></i>LOCAL-ONLY ODU MONITOR</p>
-          <h1>Every GB,<br><span class="hl">accounted for.</span></h1>
+          <h1><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>E</span>very GB,<br><span class="hl">accounted for.</span></h1>
           <p class="lede">
-            One installer for your <b>MTN or Airtel 5G ODU</b>, month usage,
-            live speed, device radar, threat alerts and on-demand speed tests.
-            <b>Everything runs on your machine.</b>
+            One installer for your <b>MTN or Airtel 5G ODU</b> — month usage,
+            live speed, device nicknames, bedtime schedules, 5G signal meter &amp; QR vouchers.
+            <b>Everything runs locally on your device.</b>
           </p>
         </article>
 
         <article class="slide">
           <p class="badge"><i class="dot"></i>DEVICE RADAR</p>
-          <h2>Every device,<br><span class="hl">on the radar.</span></h2>
+          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>E</span>very device,<br><span class="hl">on the radar.</span></h2>
           <p class="lede">
-            Every phone, laptop and IoT gadget on your network - name, IP,
-            MAC, vendor and online state, live. Tap one to <b>trust it,
-            soft-cut it or block it</b>, pushed straight to the router.
-            From the phone in your hand.
+            Every phone, laptop and IoT gadget on your network — custom nickname,
+            category icon, IP, MAC, vendor and online state, live. Tap one to
+            <b>trust it, pause it on a timer, or set a bedtime schedule</b>.
           </p>
         </article>
 
         <article class="slide">
           <p class="badge"><i class="dot"></i>THREAT ENGINE</p>
-          <h2>Danger gets<br><span class="hl">flagged.</span></h2>
+          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>D</span>anger gets<br><span class="hl">flagged.</span></h2>
           <p class="lede">
             New-device alerts the second someone joins, plus risk scoring for
             <b>randomized MACs, unknown vendors and suspicious hostnames</b> -
@@ -119,23 +153,23 @@
 
         <article class="slide">
           <p class="badge"><i class="dot"></i>GUEST WI-FI GATE</p>
-          <h2>Guests earn<br><span class="hl">their access.</span></h2>
+          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>G</span>uests earn<br><span class="hl">their access.</span></h2>
           <p class="lede">
-            A device that just joins your Wi-Fi gets <b>nothing</b> - no DNS,
-            no web - until it claims a voucher on your captive-portal page.
-            Mint codes, cap the shared pool, cut a device off mid-stream.
+            A device that just joins your Wi-Fi gets <b>nothing</b> — no DNS,
+            no web — until it claims a voucher on your captive-portal page.
+            Mint offline QR codes, share on WhatsApp, and track ₦ revenue.
           </p>
         </article>
 
         <article class="slide">
           <p class="badge"><i class="dot"></i>ONE-TIME · LIFETIME</p>
-          <h2>₦2,500.<br><span class="hl">That's it.</span></h2>
+          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>₦</span>2,500.<br><span class="hl">That's it.</span></h2>
           <p class="lede">
             First launch gives you <b>24 hours free, everything unlocked</b>.
             After that, one payment unlocks the whole tracker on
-            <b>one device, for life</b> - usage, device radar, alerts, speed
-            tests, the guest gate <b>and the Vouchers tab</b>. No subscription,
-            no renewals, no add-ons. Your device code survives reinstalls.
+            <b>one device, for life</b> — usage, device radar, alerts, speed
+            tests, the 5G signal meter <b>and the Vouchers tab</b>. No subscription,
+            no renewals, no add-ons.
           </p>
         </article>
       </div>
@@ -154,9 +188,19 @@
       </div>
 
       <div class="cta-row reveal">
-        <a class="btn btn-black" href="updates.html">See what's new →</a>
-        <a class="btn btn-white" href="#features">See the features</a>
+        <a class="btn btn-xmas" href="#download"><svg class="ico ico-sm"><use href="#ic-download"/></svg>Download <span class="ver-sync">v2.1.7</span></a>
+        <a class="btn btn-white" href="#whatsnew"><svg class="ico ico-sm"><use href="#ic-sparkles"/></svg>See What's New</a>
       </div>
+
+      <!-- Easy-to-navigate Quick Jump Bar -->
+      <div class="quick-nav reveal" aria-label="Quick navigation">
+        <a class="qpill" href="#download"><svg class="ico"><use href="#ic-download"/></svg>Installers</a>
+        <a class="qpill pine" href="#features"><svg class="ico"><use href="#ic-chart"/></svg>Features</a>
+        <a class="qpill gold" href="#pricing"><svg class="ico"><use href="#ic-wallet"/></svg>₦2,500 Lifetime</a>
+        <a class="qpill pine" href="#airtel"><svg class="ico"><use href="#ic-signal"/></svg>Airtel &amp; FibreX</a>
+        <a class="qpill" href="https://wa.me/2348118994701" target="_blank" rel="noopener"><svg class="ico"><use href="#ic-phone"/></svg>WhatsApp Support</a>
+      </div>
+
       <ul class="tick-strip reveal">
         <li>one payment, yours for life</li>
         <li>Windows · Linux · macOS · Android · Chromebook</li>
@@ -165,9 +209,45 @@
       </ul>
     </div>
 
-    <!-- product visual: CSS-built dashboard mock (no screenshot needed) -->
-    <div class="hero-visual reveal" aria-hidden="true">
-      <div class="shot">
+    <!-- product visual: CSS-built dashboard mock + animated waving Santa -->
+    <div class="hero-visual reveal">
+      <div class="santa-bubble" id="santaBubble">Ho Ho Ho! Happy Holidays!</div>
+      <button type="button" class="santa-peek" id="santaPeek" title="Tap Santa for a holiday greeting!" aria-label="Festive Santa waving">
+        <svg viewBox="0 0 110 90" xmlns="http://www.w3.org/2000/svg">
+          <!-- waving right arm -->
+          <g class="santa-arm">
+            <path d="M74 58 C88 52, 95 40, 97 30" stroke="#c81e3a" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <circle cx="98" cy="27" r="6" fill="#ffffff"/>
+            <circle cx="99" cy="24" r="5" fill="#c81e3a"/>
+          </g>
+          <!-- body/shoulders peeking -->
+          <path d="M22 86 C22 60, 84 60, 84 86 Z" fill="#c81e3a"/>
+          <rect x="49" y="64" width="8" height="22" rx="3" fill="#ffffff"/>
+          <!-- head -->
+          <circle cx="53" cy="46" r="21" fill="#fde2c8"/>
+          <!-- rosy cheeks -->
+          <circle cx="41" cy="48" r="3.6" fill="#fda4af" opacity=".75"/>
+          <circle cx="65" cy="48" r="3.6" fill="#fda4af" opacity=".75"/>
+          <!-- eyes -->
+          <circle cx="45" cy="42" r="2.3" fill="#0f172a"/>
+          <circle cx="61" cy="42" r="2.3" fill="#0f172a"/>
+          <circle cx="45.7" cy="41.2" r=".8" fill="#ffffff"/>
+          <circle cx="61.7" cy="41.2" r=".8" fill="#ffffff"/>
+          <!-- fluffy beard -->
+          <path d="M32 48 C30 68, 42 78, 53 78 C64 78, 76 68, 74 48 C68 54, 60 55, 53 53 C46 55, 38 54, 32 48 Z" fill="#ffffff"/>
+          <!-- mustache & nose -->
+          <path d="M40 53 C44 48, 51 50, 53 53 C55 50, 62 48, 66 53 C61 57, 55 56, 53 54 C51 56, 45 57, 40 53 Z" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="53" cy="48" r="3.4" fill="#e11d48"/>
+          <!-- Santa hat -->
+          <path d="M31 32 C34 10, 56 2, 78 12 C69 17, 70 25, 74 32 Z" fill="#c81e3a"/>
+          <rect x="28" y="28" width="50" height="9.5" rx="4.8" fill="#ffffff"/>
+          <circle cx="81" cy="14" r="6" fill="#ffffff"/>
+          <!-- cute hands gripping the card edge -->
+          <circle cx="30" cy="84" r="6.5" fill="#fde2c8"/>
+          <circle cx="76" cy="84" r="6.5" fill="#fde2c8"/>
+        </svg>
+      </button>
+      <div class="shot" aria-hidden="true">
         <div class="shot-bar">
           <span class="shot-dots"><i></i><i></i><i></i></span>
           <span class="shot-title">ODU TRACKER</span>
@@ -836,6 +916,7 @@
   </footer>
 </main>
 
+<div class="xmas-toast" id="xmasToast" role="status" aria-live="polite"></div>
 <script src="script.js"></script>
 </body>
 </html>

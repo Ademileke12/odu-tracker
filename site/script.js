@@ -166,6 +166,7 @@ fetch(API, { headers: { Accept: 'application/vnd.github+json' } })
       if (v) v.textContent = 'v' + ver;
       const fv = document.querySelector('.footer-ver');
       if (fv) fv.textContent = 'v' + ver;
+      document.querySelectorAll('.ver-sync').forEach((el) => { el.textContent = 'v' + ver; });
     }
     for (const a of rel.assets || []) SIZES.set(a.name, a.size);
     document.querySelectorAll('.dl-card').forEach((card) => {
@@ -267,3 +268,169 @@ function disengageBoost() {
   document.body.classList.remove('boost');
   document.getElementById('turbo')?.classList.remove('on');
 }
+
+/* ------------------------------------------------ christmas edition: snow + interactive santa */
+(function christmas() {
+  if (!document.body.classList.contains('xmas')) return;
+
+  const canvas = document.getElementById('snowCanvas');
+  const snowBtn = document.getElementById('snowBtn');
+  const santaBtn = document.getElementById('santaPeek');
+  const bubble = document.getElementById('santaBubble');
+  const toast = document.getElementById('xmasToast');
+
+  /* Snow toggle persisted in localStorage */
+  let snowEnabled = true;
+  try { snowEnabled = localStorage.getItem('odu-snow') !== 'off'; } catch { /* ignore */ }
+  if (reduceMotion) snowEnabled = false;
+  document.body.classList.toggle('snow-off', !snowEnabled);
+  snowBtn?.setAttribute('aria-pressed', snowEnabled ? 'true' : 'false');
+
+  let flurryUntil = 0;
+  let rafId = 0;
+
+  if (canvas && !reduceMotion) {
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0, dpr = 1;
+    const flakes = [];
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const target = w < 720 ? 32 : 58;
+      while (flakes.length < target) flakes.push(makeFlake(true));
+      if (flakes.length > target) flakes.length = target;
+    }
+
+    function makeFlake(randomY) {
+      const depth = 0.4 + Math.random() * 0.9;
+      return {
+        x: Math.random() * (w || 1200),
+        y: randomY ? Math.random() * (h || 800) : -12,
+        r: 1.4 + depth * 2.2,
+        vy: 0.45 + depth * 0.85,
+        vx: (Math.random() - 0.5) * 0.35,
+        phase: Math.random() * Math.PI * 2,
+        sway: 0.35 + Math.random() * 0.75,
+        alpha: 0.35 + depth * 0.45
+      };
+    }
+
+    let t = 0;
+    function tick() {
+      if (!snowEnabled || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      t += 0.014;
+      const now = performance.now();
+      const boost = now < flurryUntil ? 2.1 : 1;
+      const dark = document.body.classList.contains('dark');
+      ctx.clearRect(0, 0, w, h);
+
+      for (const f of flakes) {
+        f.y += f.vy * boost;
+        f.x += (f.vx + Math.sin(t + f.phase) * f.sway) * (boost > 1 ? 1.35 : 1);
+        if (f.y > h + 10) {
+          f.y = -10;
+          f.x = Math.random() * w;
+        }
+        if (f.x > w + 10) f.x = -10;
+        if (f.x < -10) f.x = w + 10;
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = dark
+          ? `rgba(255, 255, 255, ${Math.min(0.92, f.alpha)})`
+          : `rgba(186, 214, 232, ${Math.min(0.85, f.alpha * 0.95)})`;
+        ctx.fill();
+
+        if (!dark && f.r > 2.4) {
+          ctx.beginPath();
+          ctx.arc(f.x - 0.5, f.y - 0.5, f.r * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.fill();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startSnow() {
+      if (!snowEnabled || document.hidden || rafId) return;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    resize();
+    addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      } else {
+        startSnow();
+      }
+    });
+    startSnow();
+
+    snowBtn?.addEventListener('click', () => {
+      snowEnabled = !snowEnabled;
+      document.body.classList.toggle('snow-off', !snowEnabled);
+      snowBtn.setAttribute('aria-pressed', snowEnabled ? 'true' : 'false');
+      try { localStorage.setItem('odu-snow', snowEnabled ? 'on' : 'off'); } catch { /* ignore */ }
+      if (snowEnabled) startSnow();
+      else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; ctx.clearRect(0, 0, w, h); }
+    });
+  } else {
+    snowBtn?.addEventListener('click', () => {
+      snowEnabled = !snowEnabled;
+      document.body.classList.toggle('snow-off', !snowEnabled);
+    });
+  }
+
+  /* Interactive Waving Santa */
+  const greetings = [
+    'Ho Ho Ho! Merry Christmas!',
+    'Every GB wrapped & tracked!',
+    '₦2,500 once — Santa approves!',
+    'Zero cloud. 100% festive speed!',
+    'Happy Holidays from ODU Tracker!'
+  ];
+  let gIdx = 0;
+  let bubbleTimer = null;
+  let toastTimer = null;
+
+  function showGreeting(withToast) {
+    const msg = greetings[gIdx % greetings.length];
+    gIdx++;
+    if (bubble) {
+      bubble.textContent = msg;
+      bubble.classList.add('show');
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3600);
+    }
+    if (withToast && toast) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+  }
+
+  santaBtn?.addEventListener('click', () => {
+    flurryUntil = performance.now() + 3500;
+    showGreeting(true);
+  });
+  santaBtn?.addEventListener('mouseenter', () => {
+    if (bubble && !bubble.classList.contains('show')) {
+      bubble.classList.add('show');
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 2600);
+    }
+  });
+
+  // Friendly wave greeting shortly after first load
+  setTimeout(() => showGreeting(false), 1200);
+})();
