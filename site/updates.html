@@ -37,7 +37,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.6</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.7</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -63,7 +63,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v2.1.6</span>
+      <span class="up-chip ok"><i></i>Current build · v2.1.7</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -98,9 +98,20 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v2.1.6</h3>
+          <h3 class="tl-ver">v2.1.7</h3>
           <span class="tl-date">24 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Fixed "engine not reachable yet" on Android login (Issue #1)</b> — fast-fails in 1.5s with a clear Wi-Fi error when the router is unreachable instead of blocking for 40+ seconds, adds a 20s login timeout, and always surfaces exact router error messages.</li>
+          <li><b>Deep Router Diagnostic scanner</b> — follows redirects and extracts <code>dataapi.xml</code> calls, scripts, and auth snippets in one tap for unsupported routers like the MTN PT10.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v2.1.6</h3>
+          <span class="tl-date">24 Dec 2026</span>
         </div>
         <ul>
           <li><b>Deep Router Diagnostic scanner</b> — follows meta/JS/iframe redirects, checks common entry pages, extracts <code>dataapi.xml</code> / <code>_pull_leaf</code> calls, login/auth snippets, and root HTML preview in one tap (no Chrome DevTools needed).</li>
@@ -518,7 +529,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.6</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.7</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
