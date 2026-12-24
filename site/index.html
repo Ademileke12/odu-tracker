@@ -3,408 +3,410 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ODU Tracker · every GB, accounted for</title>
-<meta name="description" content="Install-and-use cockpit for the MTN Broadband 5G ODU (ZLT X28): month usage, live speed, device radar, threat alerts and on-demand speed tests · 100% local, zero cloud.">
-<meta name="theme-color" content="#fdfbf7">
+<title>ODU Tracker · Every GB, accounted for</title>
+<meta name="description" content="Install-and-use cockpit for MTN 5G ODU, FibreX & Airtel 5G routers: month usage, live speed, device nicknames, schedules, threat alerts & offline QR vouchers — 100% local, zero cloud.">
+<meta name="theme-color" content="#f6f5f0">
 <meta property="og:site_name" content="ODU Tracker">
-<meta property="og:title" content="ODU Tracker · Christmas Edition · every GB, accounted for">
-<meta property="og:description" content="Month usage, live speed, device radar, threat alerts & speed tests for the MTN & Airtel 5G ODU. One installer, everything local.">
+<meta property="og:title" content="ODU Tracker · Holiday Edition · Every GB, accounted for">
+<meta property="og:description" content="Month usage, live speed, device radar, bedtime schedules, threat alerts & offline QR vouchers for MTN & Airtel 5G ODUs. One installer, 100% local.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23ffb632'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%230a0a0a' stroke-width='5.5'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round' stroke-dasharray='50 75.4' transform='rotate(-90 24 26)'/%3E%3Ccircle cx='24' cy='26' r='3' fill='%230a0a0a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23f5a623'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23121210' stroke-width='5.5'/%3E%3Ccircle cx='24' cy='26' r='12' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round' stroke-dasharray='50 75.4' transform='rotate(-90 24 26)'/%3E%3Ccircle cx='24' cy='26' r='3' fill='%23121210'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="home.css">
 </head>
 <body class="xmas">
 <canvas id="snowCanvas" aria-hidden="true"></canvas>
-<div class="xmas-lights" aria-hidden="true">
-  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-  <i></i><i></i><i></i><i></i>
-</div>
-<!-- ================================================== vector icon sprite -->
+
+<!-- ================================================ vector icon sprite -->
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
-  <symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-4.5L7 20"/></symbol>
   <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/></symbol>
   <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M4 16a8.5 8.5 0 1 1 16 0"/><path d="M12 16l4.5-5.5"/><circle cx="12" cy="16" r="1.5"/></symbol>
   <symbol id="ic-devices" viewBox="0 0 24 24"><rect x="2.5" y="5" width="13.5" height="9.5" rx="2"/><path d="M6.5 18.5h6M9.5 14.5v4"/><rect x="17.5" y="9" width="4" height="9.5" rx="1.4"/></symbol>
   <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M12 8.5v4"/><circle cx="12" cy="15.5" r=".7" fill="currentColor"/></symbol>
   <symbol id="ic-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
-  <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18-3-3.4-3-14.6 0-18z"/></symbol>
-  <symbol id="ic-signal" viewBox="0 0 24 24"><path d="M4 19h2v-4H4zm5 0h2v-8H9zm5 0h2v-12h-2zm5 0h2V3h-2z"/></symbol>
-  <symbol id="ic-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
-  <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></symbol>
-  <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M4 11V5a1 1 0 0 1 1-1h6l8.5 8.5a2 2 0 0 1 0 2.8l-4.2 4.2a2 2 0 0 1-2.8 0L4 11z"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/></symbol>
-  <symbol id="ic-trending" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7-8"/><path d="M15 7h5v5"/></symbol>
-  <symbol id="ic-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M19 19h2v2"/></symbol>
   <symbol id="ic-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.5 18.5a9 9 0 0 1 0-13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="ic-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+  <symbol id="ic-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M19 19h2v2"/></symbol>
+  <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M4 11V5a1 1 0 0 1 1-1h6l8.5 8.5a2 2 0 0 1 0 2.8l-4.2 4.2a2 2 0 0 1-2.8 0L4 11z"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/></symbol>
   <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L21 15"/><path d="M21 20v-5h-5"/></symbol>
-  <symbol id="ic-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M15 12.5h6"/><circle cx="17" cy="12.5" r=".9" fill="currentColor"/><path d="M5 6l10-2.5L17 6"/></symbol>
-  <symbol id="ic-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 6.5v11" stroke-dasharray="2 2.4"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></symbol>
+  <symbol id="ic-snow" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></symbol>
+  <symbol id="ic-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
   <symbol id="ic-win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.4l7.6-1.1v7.2H3V5.4zm8.5-1.2L21 3v8.5h-9.5V4.2zM3 12.5h7.6v7.2L3 18.6v-6.1zm8.5 0H21V21l-9.5-1.2v-7.3z"/></symbol>
   <symbol id="ic-linux" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9l3.5 3L7 15M12.5 15h4.5"/></symbol>
   <symbol id="ic-mac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.6 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.8.7 1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.4-.1 0-2.5-1-2.5-3.5zM14.5 6.3c.6-.7 1-1.7.9-2.8-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.1z"/></symbol>
   <symbol id="ic-android" viewBox="0 0 24 24"><path d="M5 14a7 7 0 0 1 14 0v2H5v-2z"/><path d="M8.5 8L6.8 5.2M15.5 8l1.7-2.8"/><circle cx="9.5" cy="12" r=".9" fill="currentColor"/><circle cx="14.5" cy="12" r=".9" fill="currentColor"/></symbol>
   <symbol id="ic-chrome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.2M8.9 13.7L4.8 6.8M15 13.8l-4.2 7"/></symbol>
-  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></symbol>
-  <symbol id="ic-snow" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></symbol>
-  <symbol id="ic-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
-  <!-- Santa Hat reusable vector -->
-  <symbol id="ic-santa-hat" viewBox="0 0 64 52">
-    <path d="M10 38 C12 18, 28 6, 48 11 C40 16, 42 26, 48 36 Z" fill="#c81e3a"/>
-    <path d="M12 36 C16 20, 29 10, 44 12 C34 15, 25 24, 21 36 Z" fill="#e11d48" opacity=".6"/>
-    <rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.2"/>
-    <circle cx="52" cy="14" r="6.5" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.2"/>
+  <!-- Sculpted Swiss-Editorial Santa Hat -->
+  <symbol id="ic-santa-hat" viewBox="0 0 68 54">
+    <path d="M10 38 C12 16, 30 4, 52 12 C43 17, 45 27, 50 37 Z" fill="#d92626"/>
+    <path d="M13 36 C16 19, 30 9, 46 12 C34 15, 25 24, 21 36 Z" fill="#ef4444" opacity=".55"/>
+    <path d="M40 12 C46 14, 51 18, 54 22 C49 21, 45 25, 45 33 C43 24, 41 17, 40 12 Z" fill="#991b1b" opacity=".28"/>
+    <rect x="6" y="34" width="46" height="12" rx="6" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
+    <circle cx="55" cy="17" r="7" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
   </symbol>
 </svg>
+
 <div class="turbo-flash" id="turbo" aria-hidden="true"><span>BOOST ENGAGED</span></div>
 
-<!-- ================================================== top bar -->
-<header class="topbar">
-  <a class="brand" href="#top" title="ODU Tracker · Merry Christmas!">
-    <span class="brand-wrap">
-      <svg class="logo-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>
-      <svg class="brand-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="48" height="48" rx="13" fill="#ffb632"/>
-        <circle cx="24" cy="26" r="12" fill="none" stroke="#0a0a0a" stroke-width="5.5"/>
-        <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
-        <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
-      </svg>
-    </span>
-    <span class="brand-name">ODU<b>TRACKER</b></span>
-  </a>
-  <nav class="topnav" id="topnav">
-    <a href="#features">Features</a>
-    <a class="nw" href="#whatsnew">What's new <i class="nw-dot"></i></a>
-    <a href="#pricing">Pricing</a>
-    <a href="#download">Download</a>
-    <a href="#airtel">Airtel &amp; FibreX</a>
-    <a href="updates.html">Changelog</a>
-  </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.7</span></span>
-  <button class="snow-btn" id="snowBtn" title="Toggle snow effect" aria-label="Toggle snow"><svg class="ico ico-sm"><use href="#ic-snow"/></svg></button>
-  <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
-  <a class="topbar-cta xmas-cta" href="#download">Download</a>
-  <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
+<!-- ================================================ architectural topbar -->
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="#top" title="ODU Tracker · Happy Holidays">
+      <span class="brand-wrap">
+        <svg class="logo-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>
+        <svg class="brand-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="48" height="48" rx="13" fill="#f5a623"/>
+          <circle cx="24" cy="26" r="12" fill="none" stroke="#121210" stroke-width="5.5"/>
+          <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
+          <circle cx="24" cy="26" r="3" fill="#121210"/>
+        </svg>
+      </span>
+      <span class="brand-word">ODU<span>TRACKER</span></span>
+    </a>
+
+    <nav class="topnav" id="topnav">
+      <a href="#whatsnew">What's New <i class="nav-dot"></i></a>
+      <a href="#features">Features</a>
+      <a href="#download">Downloads</a>
+      <a href="#pricing">Pricing</a>
+      <a href="updates.html">Changelog</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="snowBtn" title="Toggle snow" aria-label="Toggle snowfall"><svg class="ico ico-sm"><use href="#ic-snow"/></svg></button>
+      <button class="icon-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
+      <a class="header-cta" href="#download">
+        Download <span class="ver-tag" id="vertext">v2.1.7</span>
+      </a>
+      <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
+    </div>
+  </div>
 </header>
 
-<!-- ================================================ holiday announcement -->
-<div class="newsbar xmas-bar" id="newsbar" data-rel="v2.1.7-xmas">
-  <a class="newsbar-in" href="#download">
-    <span class="newsbar-tag">HOLIDAY · <span class="ver-sync">v2.1.7</span></span>
-    <b>Merry Christmas from ODU Tracker!</b>
-    <span class="newsbar-txt">Obsidian &amp; Lumina UI, device nicknames &amp; schedules, QR vouchers, 5G signal meter, PC in-app updates &amp; Android fixes</span>
-    <span class="newsbar-go">Get <span class="ver-sync">v2.1.7</span> →</span>
-  </a>
-  <button class="newsbar-x" id="newsbarX" aria-label="Dismiss announcement">✕</button>
-</div>
-
-<div class="sleigh-track" aria-hidden="true">
-  <svg class="sleigh-fly" viewBox="0 0 180 34" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <!-- stylized Santa sleigh + reindeer silhouette -->
-    <path d="M12 24 C18 28, 38 28, 46 22 L42 15 L18 15 L14 21 Z M10 26 C18 32, 42 32, 52 24 L50 22 C41 29, 19 29, 12 24 Z"/>
-    <circle cx="28" cy="11" r="4"/>
-    <path d="M25 8 L33 6 L30 11 Z"/>
-    <path d="M46 20 L84 18 M84 18 L120 17" stroke="currentColor" stroke-width="1.2" fill="none"/>
-    <!-- Reindeer 1 -->
-    <path d="M84 19 L96 17 L102 12 L106 13 L103 18 L99 26 L96 26 L98 20 L88 21 L86 26 L83 26 Z"/>
-    <path d="M102 12 L100 6 M103 11 L106 7" stroke="currentColor" stroke-width="1.2" fill="none"/>
-    <!-- Reindeer 2 -->
-    <path d="M122 18 L134 16 L140 11 L144 12 L141 17 L137 25 L134 25 L136 19 L126 20 L124 25 L121 25 Z"/>
-    <path d="M140 11 L138 5 M141 10 L144 6" stroke="currentColor" stroke-width="1.2" fill="none"/>
-    <circle cx="145" cy="12" r="1.6" fill="#e11d48"/>
-  </svg>
+<!-- ================================================ slim holiday notice -->
+<div class="newsbar" id="newsbar" data-rel="v2.1.7-holiday">
+  <div class="newsbar-wrap">
+    <a class="newsbar-in" href="#download">
+      <span class="newsbar-stamp"><i></i>Holiday Release</span>
+      <b>Season's Greetings · <span class="ver-sync">v2.1.7</span></b>
+      <span class="newsbar-txt">Obsidian &amp; Lumina themes, device nicknames, bedtime schedules, offline QR vouchers &amp; 5G signal meter</span>
+      <span class="newsbar-go">Get installers →</span>
+    </a>
+    <button class="newsbar-x" id="newsbarX" aria-label="Dismiss announcement">✕</button>
+  </div>
 </div>
 
 <main id="top">
 
-  <!-- ================================================== hero: feature deck -->
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="xmas-badge"><svg class="ico ico-sm"><use href="#ic-sparkles"/></svg>CHRISTMAS EDITION · <span class="ver-sync">v2.1.7</span></div>
-      <div class="slides reveal" id="slides" role="region" aria-label="What ODU Tracker does">
-        <article class="slide on">
-          <p class="badge"><i class="dot"></i>LOCAL-ONLY ODU MONITOR</p>
-          <h1><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>E</span>very GB,<br><span class="hl">accounted for.</span></h1>
-          <p class="lede">
-            One installer for your <b>MTN or Airtel 5G ODU</b> — month usage,
-            live speed, device nicknames, bedtime schedules, 5G signal meter &amp; QR vouchers.
-            <b>Everything runs locally on your device.</b>
-          </p>
-        </article>
+  <!-- ================================================ centered editorial hero + interactive bento -->
+  <div class="hero-wrap">
+    <section class="hero">
+      <div class="hero-head">
+        <p class="hero-eyebrow">
+          <i class="holly-dot"></i>
+          <span><b>Holiday Edition</b> · 100% local monitor for MTN 5G ODU, FibreX &amp; Airtel</span>
+        </p>
 
-        <article class="slide">
-          <p class="badge"><i class="dot"></i>DEVICE RADAR</p>
-          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>E</span>very device,<br><span class="hl">on the radar.</span></h2>
-          <p class="lede">
-            Every phone, laptop and IoT gadget on your network — custom nickname,
-            category icon, IP, MAC, vendor and online state, live. Tap one to
-            <b>trust it, pause it on a timer, or set a bedtime schedule</b>.
-          </p>
-        </article>
+        <h1 class="hero-title">
+          <span class="hat-anchor"><svg class="hero-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>E</span>very GB,
+          <span class="serif-i">accounted for.</span>
+        </h1>
 
-        <article class="slide">
-          <p class="badge"><i class="dot"></i>THREAT ENGINE</p>
-          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>D</span>anger gets<br><span class="hl">flagged.</span></h2>
-          <p class="lede">
-            New-device alerts the second someone joins, plus risk scoring for
-            <b>randomized MACs, unknown vendors and suspicious hostnames</b> -
-            low, medium or high, straight from the router's own tables.
-          </p>
-        </article>
+        <p class="hero-sub">
+          Live monthly usage, device nicknames, bedtime schedules, threat alerts,
+          5G signal alignment &amp; offline QR vouchers — <b>zero cloud, strictly on your LAN.</b>
+        </p>
 
-        <article class="slide">
-          <p class="badge"><i class="dot"></i>GUEST WI-FI GATE</p>
-          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>G</span>uests earn<br><span class="hl">their access.</span></h2>
-          <p class="lede">
-            A device that just joins your Wi-Fi gets <b>nothing</b> — no DNS,
-            no web — until it claims a voucher on your captive-portal page.
-            Mint offline QR codes, share on WhatsApp, and track ₦ revenue.
-          </p>
-        </article>
-
-        <article class="slide">
-          <p class="badge"><i class="dot"></i>ONE-TIME · LIFETIME</p>
-          <h2><span class="hat-letter"><svg class="text-santa-hat" aria-hidden="true"><use href="#ic-santa-hat"/></svg>₦</span>2,500.<br><span class="hl">That's it.</span></h2>
-          <p class="lede">
-            First launch gives you <b>24 hours free, everything unlocked</b>.
-            After that, one payment unlocks the whole tracker on
-            <b>one device, for life</b> — usage, device radar, alerts, speed
-            tests, the 5G signal meter <b>and the Vouchers tab</b>. No subscription,
-            no renewals, no add-ons.
-          </p>
-        </article>
-      </div>
-
-      <div class="deck-nav reveal" aria-label="Feature slides">
-        <button class="deck-arrow" data-dir="-1" aria-label="Previous feature">←</button>
-        <span class="deck-count" id="deckCount">01 / 05</span>
-        <span class="deck-dots" id="deckDots">
-          <button class="on" data-go="0" aria-label="Slide 1"></button>
-          <button data-go="1" aria-label="Slide 2"></button>
-          <button data-go="2" aria-label="Slide 3"></button>
-          <button data-go="3" aria-label="Slide 4"></button>
-          <button data-go="4" aria-label="Slide 5"></button>
-        </span>
-        <button class="deck-arrow" data-dir="1" aria-label="Next feature">→</button>
-      </div>
-
-      <div class="cta-row reveal">
-        <a class="btn btn-xmas" href="#download"><svg class="ico ico-sm"><use href="#ic-download"/></svg>Download <span class="ver-sync">v2.1.7</span></a>
-        <a class="btn btn-white" href="#whatsnew"><svg class="ico ico-sm"><use href="#ic-sparkles"/></svg>See What's New</a>
-      </div>
-
-      <!-- Easy-to-navigate Quick Jump Bar -->
-      <div class="quick-nav reveal" aria-label="Quick navigation">
-        <a class="qpill" href="#download"><svg class="ico"><use href="#ic-download"/></svg>Installers</a>
-        <a class="qpill pine" href="#features"><svg class="ico"><use href="#ic-chart"/></svg>Features</a>
-        <a class="qpill gold" href="#pricing"><svg class="ico"><use href="#ic-wallet"/></svg>₦2,500 Lifetime</a>
-        <a class="qpill pine" href="#airtel"><svg class="ico"><use href="#ic-signal"/></svg>Airtel &amp; FibreX</a>
-        <a class="qpill" href="https://wa.me/2348118994701" target="_blank" rel="noopener"><svg class="ico"><use href="#ic-phone"/></svg>WhatsApp Support</a>
-      </div>
-
-      <ul class="tick-strip reveal">
-        <li>one payment, yours for life</li>
-        <li>Windows · Linux · macOS · Android · Chromebook</li>
-        <li>0 bytes to the cloud</li>
-        <li>password never leaves</li>
-      </ul>
-    </div>
-
-    <!-- product visual: CSS-built dashboard mock + animated waving Santa -->
-    <div class="hero-visual reveal">
-      <div class="santa-bubble" id="santaBubble">Ho Ho Ho! Happy Holidays!</div>
-      <button type="button" class="santa-peek" id="santaPeek" title="Tap Santa for a holiday greeting!" aria-label="Festive Santa waving">
-        <svg viewBox="0 0 110 90" xmlns="http://www.w3.org/2000/svg">
-          <!-- waving right arm -->
-          <g class="santa-arm">
-            <path d="M74 58 C88 52, 95 40, 97 30" stroke="#c81e3a" stroke-width="11" stroke-linecap="round" fill="none"/>
-            <circle cx="98" cy="27" r="6" fill="#ffffff"/>
-            <circle cx="99" cy="24" r="5" fill="#c81e3a"/>
-          </g>
-          <!-- body/shoulders peeking -->
-          <path d="M22 86 C22 60, 84 60, 84 86 Z" fill="#c81e3a"/>
-          <rect x="49" y="64" width="8" height="22" rx="3" fill="#ffffff"/>
-          <!-- head -->
-          <circle cx="53" cy="46" r="21" fill="#fde2c8"/>
-          <!-- rosy cheeks -->
-          <circle cx="41" cy="48" r="3.6" fill="#fda4af" opacity=".75"/>
-          <circle cx="65" cy="48" r="3.6" fill="#fda4af" opacity=".75"/>
-          <!-- eyes -->
-          <circle cx="45" cy="42" r="2.3" fill="#0f172a"/>
-          <circle cx="61" cy="42" r="2.3" fill="#0f172a"/>
-          <circle cx="45.7" cy="41.2" r=".8" fill="#ffffff"/>
-          <circle cx="61.7" cy="41.2" r=".8" fill="#ffffff"/>
-          <!-- fluffy beard -->
-          <path d="M32 48 C30 68, 42 78, 53 78 C64 78, 76 68, 74 48 C68 54, 60 55, 53 53 C46 55, 38 54, 32 48 Z" fill="#ffffff"/>
-          <!-- mustache & nose -->
-          <path d="M40 53 C44 48, 51 50, 53 53 C55 50, 62 48, 66 53 C61 57, 55 56, 53 54 C51 56, 45 57, 40 53 Z" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
-          <circle cx="53" cy="48" r="3.4" fill="#e11d48"/>
-          <!-- Santa hat -->
-          <path d="M31 32 C34 10, 56 2, 78 12 C69 17, 70 25, 74 32 Z" fill="#c81e3a"/>
-          <rect x="28" y="28" width="50" height="9.5" rx="4.8" fill="#ffffff"/>
-          <circle cx="81" cy="14" r="6" fill="#ffffff"/>
-          <!-- cute hands gripping the card edge -->
-          <circle cx="30" cy="84" r="6.5" fill="#fde2c8"/>
-          <circle cx="76" cy="84" r="6.5" fill="#fde2c8"/>
-        </svg>
-      </button>
-      <div class="shot" aria-hidden="true">
-        <div class="shot-bar">
-          <span class="shot-dots"><i></i><i></i><i></i></span>
-          <span class="shot-title">ODU TRACKER</span>
-          <span class="live-chip"><i class="dot"></i>LIVE</span>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#download">
+            <svg class="ico ico-sm"><use href="#ic-download"/></svg>
+            Download <span class="ver-sync">v2.1.7</span>
+          </a>
+          <a class="btn btn-ghost" href="#whatsnew">See What's New</a>
         </div>
-        <div class="shot-body">
-          <div class="shot-top">
-            <div class="ring">
-              <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="60" cy="60" r="48" fill="none" stroke="#eceae2" stroke-width="13"/>
-                <circle class="ring-arc" cx="60" cy="60" r="48" fill="none" stroke="#ffb632" stroke-width="13" stroke-linecap="round" stroke-dasharray="254 301.6" transform="rotate(-90 60 60)"/>
-              </svg>
-              <div class="ring-num"><b>84.2</b><small>GB</small></div>
+
+        <div class="hero-os-strip">
+          <a href="#download" data-jump-router="mtn">MTN 5G ODU</a>
+          <span class="sep">·</span>
+          <a href="#fibrex" data-jump-router="fibrex">MTN FibreX</a>
+          <span class="sep">·</span>
+          <a href="#airtel" data-jump-router="airtel">Airtel ODU</a>
+          <span class="sep">·</span>
+          <a href="#pricing">₦2,500 Lifetime</a>
+          <span class="sep">·</span>
+          <a href="https://wa.me/2348118994701" target="_blank" rel="noopener">WhatsApp Support</a>
+        </div>
+      </div>
+
+      <!-- 12-Column Interactive Architectural Bento -->
+      <div class="hero-bento">
+
+        <!-- Main Interactive Cockpit Card -->
+        <div class="bento-card cockpit-card">
+          <div class="santa-bubble" id="santaBubble">Ho Ho Ho! Merry Christmas!</div>
+          <button type="button" class="santa-btn" id="santaPeek" title="Tap Santa for a holiday greeting!" aria-label="Waving Santa">
+            <svg viewBox="0 0 116 96" xmlns="http://www.w3.org/2000/svg">
+              <!-- waving arm -->
+              <g class="santa-arm">
+                <path d="M77 62 C91 56, 99 43, 102 31" stroke="#d92626" stroke-width="11" stroke-linecap="round" fill="none"/>
+                <circle cx="102" cy="28" r="6" fill="#ffffff" stroke="#e2dfd6" stroke-width="1"/>
+                <circle cx="103" cy="24" r="5" fill="#d92626"/>
+              </g>
+              <!-- coat & scarf peeking over top edge -->
+              <path d="M22 92 C22 64, 88 64, 88 92 Z" fill="#d92626"/>
+              <rect x="51" y="68" width="8" height="24" rx="3" fill="#ffffff"/>
+              <!-- head -->
+              <circle cx="55" cy="48" r="21.5" fill="#fde3cb"/>
+              <!-- cheeks -->
+              <circle cx="43" cy="51" r="3.6" fill="#fca5a5" opacity=".75"/>
+              <circle cx="67" cy="51" r="3.6" fill="#fca5a5" opacity=".75"/>
+              <!-- eyes -->
+              <circle cx="47" cy="44" r="2.3" fill="#121210"/>
+              <circle cx="63" cy="44" r="2.3" fill="#121210"/>
+              <circle cx="47.7" cy="43.2" r=".8" fill="#ffffff"/>
+              <circle cx="63.7" cy="43.2" r=".8" fill="#ffffff"/>
+              <!-- full beard -->
+              <path d="M33 50 C31 71, 44 82, 55 82 C66 82, 79 71, 77 50 C71 56, 62 58, 55 55 C48 58, 39 56, 33 50 Z" fill="#ffffff" stroke="#e5e3db" stroke-width="1"/>
+              <!-- mustache & nose -->
+              <path d="M41 55 C46 50, 52 52, 55 55 C58 52, 64 50, 69 55 C63 59, 57 58, 55 56 C53 58, 47 59, 41 55 Z" fill="#f8f8f6" stroke="#dedbd2" stroke-width="1"/>
+              <circle cx="55" cy="50" r="3.3" fill="#e11d48"/>
+              <!-- Santa hat -->
+              <path d="M33 33 C36 10, 58 2, 82 13 C72 18, 73 26, 77 33 Z" fill="#d92626"/>
+              <rect x="29" y="29" width="52" height="10" rx="5" fill="#ffffff" stroke="#e2dfd6" stroke-width="1.2"/>
+              <circle cx="85" cy="15" r="6.5" fill="#ffffff" stroke="#e2dfd6" stroke-width="1.2"/>
+              <!-- mittens resting on frame -->
+              <circle cx="31" cy="89" r="6.5" fill="#fde3cb" stroke="#e2dfd6" stroke-width="1"/>
+              <circle cx="79" cy="89" r="6.5" fill="#fde3cb" stroke="#e2dfd6" stroke-width="1"/>
+            </svg>
+          </button>
+
+          <div class="cockpit-head">
+            <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="cockpit-tabs" role="tablist" aria-label="Interactive app preview">
+              <button type="button" class="ctab on" role="tab" aria-selected="true" data-ctab="dash">Dashboard</button>
+              <button type="button" class="ctab" role="tab" aria-selected="false" data-ctab="devs">Devices</button>
+              <button type="button" class="ctab" role="tab" aria-selected="false" data-ctab="vouch">Vouchers</button>
             </div>
-            <div class="usage">
-              <small>MONTH USAGE</small>
-              <b>84.2 <em>/ 100 GB</em></b>
-              <div class="meter"><i style="--pct:84%"></i></div>
-              <small class="meter-cap">resets in 11 days · ↓ 71.9 · ↑ 12.3</small>
+            <span class="cockpit-spacer" aria-hidden="true"></span>
+          </div>
+
+          <div class="cockpit-body">
+            <!-- Panel 1: Dashboard -->
+            <div class="cpanel on" data-cpanel="dash">
+              <div class="dash-top">
+                <div class="dash-ring">
+                  <svg viewBox="0 0 100 100">
+                    <circle class="dash-ring-bg" cx="50" cy="50" r="44"/>
+                    <circle class="dash-ring-fg" cx="50" cy="50" r="44"/>
+                  </svg>
+                  <div class="dash-ring-val"><b>84.2</b><small>GB USED</small></div>
+                </div>
+                <div class="dash-meta">
+                  <div class="dash-k">MONTH QUOTA · MTN 5G ODU</div>
+                  <div class="dash-big">84.2 <span>/ 100 GB</span></div>
+                  <div class="dash-bar"><i></i></div>
+                  <div class="dash-sub">Resets in 11 days · ↓ 71.9 GB · ↑ 12.3 GB</div>
+                </div>
+              </div>
+
+              <div class="dash-kpis">
+                <div class="kpi"><b>3.84 GB</b><small>TODAY</small></div>
+                <div class="kpi"><b>128 Mbps</b><small>LIVE DOWN</small></div>
+                <div class="kpi"><b>-74 dBm</b><small>5G SA SIGNAL</small></div>
+              </div>
+
+              <div class="dash-rows">
+                <div class="drow">
+                  <div class="drow-l"><b>Living Room TV</b><span class="drow-ip">Wi-Fi · .0.14</span></div>
+                  <span class="pill-ok">ONLINE</span>
+                </div>
+                <div class="drow">
+                  <div class="drow-l"><b>a4:5e:60:·· (unknown)</b><span class="drow-ip">Wi-Fi · .0.44</span></div>
+                  <span class="pill-warn">RISK · HIGH</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Devices -->
+            <div class="cpanel" data-cpanel="devs">
+              <div class="dash-k" style="margin-bottom:12px">CONNECTED RADAR · NICKNAMES &amp; SCHEDULES</div>
+              <div class="dash-rows">
+                <div class="drow">
+                  <div class="drow-l"><b>Mom's iPhone</b><span class="drow-ip">Trusted · .0.12</span></div>
+                  <span class="pill-ok">TRUSTED</span>
+                </div>
+                <div class="drow">
+                  <div class="drow-l"><b>Kids' Tablet</b><span class="drow-ip">Bedtime 22:00–07:00</span></div>
+                  <span class="pill-amber">SCHEDULED</span>
+                </div>
+                <div class="drow">
+                  <div class="drow-l"><b>Guest Laptop</b><span class="drow-ip">Paused · 42m left</span></div>
+                  <span class="pill-warn">SOFT CUT</span>
+                </div>
+                <div class="drow">
+                  <div class="drow-l"><b>Workstation PC</b><span class="drow-ip">LAN · .0.31 · 2.1 GB today</span></div>
+                  <span class="pill-ok">ONLINE</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: Vouchers -->
+            <div class="cpanel" data-cpanel="vouch">
+              <div class="vsim-grid">
+                <div class="vsim-qr" aria-hidden="true">
+                  <i></i><i></i><i class="w"></i><i></i><i></i>
+                  <i></i><i class="w"></i><i></i><i class="w"></i><i></i>
+                  <i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+                  <i></i><i class="w"></i><i class="w"></i><i></i><i></i>
+                  <i></i><i></i><i class="w"></i><i></i><i></i>
+                </div>
+                <div>
+                  <div class="dash-k">OFFLINE QR VOUCHER CARD</div>
+                  <div class="vsim-code">tRt4r49ybdj</div>
+                  <div class="vsim-meta">20 GB cap · 30 days · Auto-fills captive portal</div>
+                  <div class="vsim-tags">
+                    <span class="pill-ok">₦4,000 PAID</span>
+                    <span class="pill-amber">WHATSAPP SHARE</span>
+                  </div>
+                </div>
+              </div>
+              <div class="dash-rows">
+                <div class="drow">
+                  <div class="drow-l"><b>December Revenue</b><span class="drow-ip">14 vouchers claimed</span></div>
+                  <span class="pill-ok">₦56,000</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="shot-stats">
-            <div><b>3.8 GB</b><small>TODAY</small></div>
-            <div><b>128 Mbps</b><small>LIVE ↓</small></div>
-            <div><b>9</b><small>DEVICES</small></div>
+        </div>
+
+        <!-- Right Stacked Editorial Bento -->
+        <div class="hero-side">
+          <div class="bento-card deck-card">
+            <div class="slides" id="slides" role="region" aria-label="Core capabilities">
+              <article class="slide on">
+                <div class="slide-k">01 · LOCAL TELEMETRY</div>
+                <h2>Every GB, straight from the router.</h2>
+                <p>Talks directly to your <b>MTN 5G ODU, FibreX, or Airtel ODU</b> over local Wi-Fi or Ethernet. Your router password never leaves your machine.</p>
+              </article>
+              <article class="slide">
+                <div class="slide-k">02 · DEVICE RADAR</div>
+                <h2>Know every device by name.</h2>
+                <p>Give every phone, TV, and laptop a <b>custom nickname &amp; icon</b>. Pause anyone on a countdown timer or automate nightly bedtime cutoffs.</p>
+              </article>
+              <article class="slide">
+                <div class="slide-k">03 · THREAT ENGINE</div>
+                <h2>Strangers get flagged live.</h2>
+                <p>Instant alerts the second a new device joins, with risk scoring for <b>randomized MACs, unknown vendors, and suspicious hostnames</b>.</p>
+              </article>
+              <article class="slide">
+                <div class="slide-k">04 · GUEST WI-FI GATE</div>
+                <h2>Sell or gate guest Wi-Fi cleanly.</h2>
+                <p>Mint <b>offline QR voucher cards</b>, share on WhatsApp, cap each guest's GB limit, and track ₦ revenue — all built into the desktop app.</p>
+              </article>
+              <article class="slide">
+                <div class="slide-k">05 · ZERO SUBSCRIPTION</div>
+                <h2>Pay once. Keep it forever.</h2>
+                <p>Try everything free for <b>24 hours</b>. One single <b>₦2,500</b> Paystack payment unlocks every tab — Vouchers included — for life on your device.</p>
+              </article>
+            </div>
+
+            <div class="deck-nav" aria-label="Feature slides">
+              <span class="deck-count" id="deckCount">01 / 05</span>
+              <span class="deck-dots" id="deckDots">
+                <button class="on" data-go="0" aria-label="Slide 1"></button>
+                <button data-go="1" aria-label="Slide 2"></button>
+                <button data-go="2" aria-label="Slide 3"></button>
+                <button data-go="3" aria-label="Slide 4"></button>
+                <button data-go="4" aria-label="Slide 5"></button>
+              </span>
+              <div class="deck-btns">
+                <button class="deck-arrow" data-dir="-1" aria-label="Previous">←</button>
+                <button class="deck-arrow" data-dir="1" aria-label="Next">→</button>
+              </div>
+            </div>
           </div>
-          <div class="shot-devices">
-            <div class="dev"><span class="dev-name">Pixel 8</span><span class="dev-ip">Wi-Fi · .0.14</span><span class="chip ok">ONLINE</span></div>
-            <div class="dev"><span class="dev-name">ThinkPad-X13</span><span class="dev-ip">LAN · .0.31</span><span class="chip ok">ONLINE</span></div>
-            <div class="dev"><span class="dev-name">a4:5e:60:•• (random)</span><span class="dev-ip">Wi-Fi · .0.44</span><span class="chip bad">RISK · HIGH</span></div>
+
+          <div class="amber-tile">
+            <div class="amber-top">
+              <span>LIFETIME LICENCE</span>
+              <span>24H FREE TRIAL</span>
+            </div>
+            <div class="amber-price">₦2,500</div>
+            <p class="amber-sub">One payment unlocks every tab — including Vouchers. No monthly fees, no cloud account.</p>
+            <a class="amber-link" href="#pricing">See licence details →</a>
           </div>
         </div>
+
       </div>
-      <div class="sticker-row reveal">
-        <span class="sticker s1">₦2,500 for life</span>
-        <span class="sticker s2">No cloud</span>
-        <span class="sticker s3">60+ router commands</span>
+    </section>
+  </div>
+
+  <!-- ================================================ what's new asymmetric bento -->
+  <section id="whatsnew" class="section">
+    <div class="sec-head">
+      <div class="sec-head-copy">
+        <div class="sec-label">What's New · v2.1 Series</div>
+        <h2 class="sec-title">Built for real daily <span class="serif-i">control.</span></h2>
+        <p class="sec-sub">Six flagship upgrades — from dual studio themes and bedtime pause schedules to offline QR vouchers, 5G tower alignment, and 1-click PC auto-updates.</p>
       </div>
+      <a class="btn btn-ghost" href="updates.html">Read full changelog →</a>
     </div>
-  </section>
 
-  <!-- ================================================== features -->
-  <section id="features" class="section band">
-    <p class="kicker reveal">// WHAT'S INSIDE</p>
-    <h2 class="reveal">The full cockpit</h2>
-    <div class="cards">
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-image"/></svg></div>
-        <h3>Shareable report card</h3>
-        <p>One tap on <b>Report</b> turns the month into an image you can post:
-           usage total and plan meter, daily bars, devices seen, top device and
-           domain, vouchers, speed and alerts - with the ODU logo, app name and
-           site link on it. Six themes, a 4:5 feed post or a 9:16 story.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-chart"/></svg></div>
-        <h3>Usage telemetry</h3>
-        <p>Month total, downlink/uplink split, today, hourly charts and a plan meter, straight from the router's own counters.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-gauge"/></svg></div>
-        <h3>Speed tests</h3>
-        <p>On-demand down/up/ping runs with history and averages. Size-selectable so a test never burns your data plan.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-devices"/></svg></div>
-        <h3>Device radar</h3>
-        <p>Every phone, laptop and IoT gadget on your ODU: custom nickname, icon, IP, MAC, vendor, Wi-Fi/LAN and online state, live.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-shield"/></svg></div>
-        <h3>Threat scores</h3>
-        <p>New-device alerts plus a risk engine: unknown vendors, randomized MACs, suspicious hostnames, scored low/medium/high.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-pause"/></svg></div>
-        <h3>Timed soft cut &amp; schedules</h3>
-        <p>Pause any device for 30m, 1h, 2h, until morning, or set nightly bedtime schedules via the local DNS portal.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-globe"/></svg></div>
-        <h3>Site timelines</h3>
-        <p>Optional local DNS logging proxy builds per-device website timelines, plus the router's URL block list.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-signal"/></svg></div>
-        <h3>Signal &amp; outage monitor</h3>
-        <p>Live 5G/4G RSRP alignment meter with Peak Hold, 24h signal chart, battery health, and automatic ISP outage logs.</p>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-db"/></svg></div>
-        <h3>Local save file</h3>
-        <p>Events, alerts and usage history in a local SQLite DB. Your router password never leaves the machine.</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- ================================================== what's new -->
-  <section id="whatsnew" class="section wn">
-    <p class="kicker reveal">// RELEASE NOTES · 18 DEC 2026 · v2.1.0</p>
-    <h2 class="reveal">New in <span class="hl">v2.1.0</span></h2>
-    <p class="section-sub reveal">
-      v2.1.0 adds <b>custom device nicknames &amp; icons</b>, <b>data budget
-      alerts &amp; burn-rate forecast</b>, <b>timed pause &amp; bedtime
-      schedules</b>, <b>offline QR &amp; WhatsApp voucher cards with ₦ revenue
-      tracking</b>, a <b>5G antenna placement meter &amp; outage log</b>, and
-      <b>1-click in-app PC updates</b>.
-    </p>
-
-    <div class="wn-grid">
-      <article class="card wn-card reveal">
-        <div class="wn-stage anim-theme" aria-hidden="true">
-          <div class="at-top"><span>OBSIDIAN · LUMINA</span><span class="at-pill">LIVE 5G</span></div>
-          <div class="at-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-sparkles"/></svg></div>
-          <h3>Obsidian &amp; Lumina UI Revamp</h3>
-        </div>
-        <p>Rebuilt desktop and mobile interfaces with a sleek <b>Obsidian Signal</b> dark theme, crisp <b>Lumina Studio</b> light theme, and unified button spacing across every screen.</p>
-      </article>
-
-      <article class="card wn-card reveal">
+    <div class="wn-bento">
+      <article class="wn-card wide reveal">
         <div class="wn-stage" aria-hidden="true">
-          <div class="an-row">
-            <div class="an-ic"><svg class="ico ico-sm"><use href="#ic-devices"/></svg></div>
-            <div class="an-name"><span>android-8f3c2a</span><span>Living Room TV</span></div>
-          </div>
-          <div class="an-tags">
-            <span class="an-tag">SCHED 22:00–06:00</span>
-            <span class="an-tag ok">PAUSE 1H</span>
+          <div class="at-wrap">
+            <div class="at-pane dark">
+              <span>OBSIDIAN DARK</span>
+              <div class="at-bar"><i></i></div>
+              <span>128.4 Mbps · 5G SA</span>
+            </div>
+            <div class="at-pane light">
+              <span>LUMINA LIGHT</span>
+              <div class="at-bar"><i></i></div>
+              <span>84.2 / 100 GB</span>
+            </div>
           </div>
         </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-tag"/></svg></div>
-          <h3>Nicknames &amp; Bedtime Schedules</h3>
+        <div class="wn-title-row">
+          <h3>Obsidian &amp; Lumina Studio UI</h3>
+          <span class="pill-amber">v2.0+</span>
         </div>
-        <p>Rename cryptic hostnames with friendly labels &amp; category icons, deduplicate repeated MACs, pause any device on a timer, or set automatic nightly Soft Cut schedules.</p>
+        <p>A crisp, zero-clutter desktop &amp; mobile interface with refined typography, clear contrast, deduplicated device lists, and instant Dark / Light switching.</p>
       </article>
 
-      <article class="card wn-card reveal">
+      <article class="wn-card wide reveal">
         <div class="wn-stage" aria-hidden="true">
-          <div class="ab-head"><span>MONTHLY BUDGET</span><b>164 / 200 GB</b></div>
+          <div class="ad-row">
+            <div class="ad-left">
+              <span class="ad-ico"><svg class="ico ico-sm"><use href="#ic-tag"/></svg></span>
+              <div>
+                <span class="ad-name">Kids' iPad</span>
+                <span class="ad-sub">Bedtime 22:00 – 07:00 · Auto pause</span>
+              </div>
+            </div>
+            <span class="ad-chip">ACTIVE / PAUSED</span>
+          </div>
+        </div>
+        <div class="wn-title-row">
+          <h3>Nicknames, Timers &amp; Bedtime Schedules</h3>
+          <span class="pill-ok">NEW</span>
+        </div>
+        <p>Label any device with custom nicknames &amp; icons, pause internet for <b>30m / 1h / 2h / overnight</b>, or schedule automatic recurring quiet hours.</p>
+      </article>
+
+      <article class="wn-card reveal">
+        <div class="wn-stage" aria-hidden="true">
+          <div class="ab-top"><span>MONTHLY CAP · 100 GB</span><b>BURN FORECAST</b></div>
           <div class="ab-track"><div class="ab-fill"></div></div>
-          <div class="ab-stats">
-            <div>DAILY PACE<b>8.4 GB/d</b></div>
-            <div>DAYS LEFT<b>4.3 days</b></div>
-          </div>
+          <div class="ab-sub"><span>50% · 75% · 90% ALERTS</span><span>11 DAYS LEFT</span></div>
         </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-trending"/></svg></div>
-          <h3>Budget Alerts &amp; Burn-Rate</h3>
-        </div>
-        <p>Set your monthly GB cap, billing reset day, and daily spike limit. Get automatic alerts at <b>50% / 75% / 90%</b> plus live days-remaining projections on the Dashboard.</p>
+        <h3>Budget &amp; Burn-Rate Alerts</h3>
+        <p>Set your monthly GB cap, reset day, and daily spike limit. Get automatic alerts before you run dry.</p>
       </article>
 
-      <article class="card wn-card reveal">
+      <article class="wn-card reveal">
         <div class="wn-stage" aria-hidden="true">
           <div class="aq-wrap">
             <div class="aq-qr">
@@ -415,506 +417,397 @@
               <i></i><i></i><i class="w"></i><i></i><i></i>
               <span class="aq-scan"></span>
             </div>
-            <div class="aq-info">
+            <div>
               <div class="aq-code">tRt4r49ybdj</div>
-              <div class="aq-meta">20 GB · 30 days · QR ready</div>
-              <span class="aq-rev">₦4,000 · WhatsApp</span>
+              <div class="aq-meta">20 GB · 30 days</div>
+              <span class="aq-rev">₦4,000 · QR Ready</span>
             </div>
           </div>
         </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-qr"/></svg></div>
-          <h3>QR Vouchers &amp; ₦ Revenue</h3>
-        </div>
-        <p>Generate codes with plan presets, <b>100% offline QR cards</b> that pre-fill the portal, 1-click WhatsApp share, ₦ sales tracking, and one-by-one or bulk clearing.</p>
+        <h3>Offline QR Vouchers &amp; ₦ Tracker</h3>
+        <p>Mint <b>100% offline QR cards</b> that pre-fill the portal, share via WhatsApp, track revenue, and clear vouchers cleanly.</p>
       </article>
 
-      <article class="card wn-card reveal">
+      <article class="wn-card reveal">
         <div class="wn-stage" aria-hidden="true">
-          <div class="as-top"><span class="as-dbm">-74 dBm</span><span class="as-badge">EXCELLENT · 5G SA</span></div>
+          <div class="as-top"><span class="as-dbm">-74 dBm</span><span class="as-badge">5G SA</span></div>
           <div class="as-bar"><div class="as-fill"></div><span class="as-peak"></span></div>
-          <div class="as-sub"><span>PEAK: -72 dBm</span><span>UPTIME 24H: 99.9%</span></div>
+          <div class="as-sub"><span>PEAK: -72 dBm</span><span>UPTIME 99.9%</span></div>
         </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-radio"/></svg></div>
-          <h3>5G Signal Meter &amp; Outage Log</h3>
-        </div>
-        <p>Find the strongest tower angle with a live <b>RSRP Alignment Meter</b>, Peak Hold marker, 2-second fast-align mode, 24h signal graph, and automatic ISP outage logging.</p>
+        <h3>5G Signal Meter &amp; Outage Log</h3>
+        <p>Aim your ODU at the strongest tower with a 2-second <b>RSRP Alignment Meter</b>, peak hold, and ISP downtime log.</p>
       </article>
 
-      <article class="card wn-card reveal">
-        <div class="wn-stage" aria-hidden="true">
-          <div class="au-box">
-            <div class="au-top"><span>ODU-Tracker v2.1.0</span><b>UPDATING…</b></div>
-            <div class="au-track"><div class="au-fill"></div></div>
-            <div class="au-note">✓ Silent in-app PC upgrade ready</div>
+      <article class="wn-card wide reveal" style="grid-column: span 12;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;align-items:center">
+          <div class="wn-stage" style="height:102px" aria-hidden="true">
+            <div class="au-box">
+              <div class="au-top"><span>ODU-Tracker <span class="ver-sync">v2.1.7</span></span><b>UPDATING…</b></div>
+              <div class="au-track"><div class="au-fill"></div></div>
+              <div class="au-note">✓ Silent in-app PC upgrade ready (Windows · macOS · Linux)</div>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin-bottom:6px">1-Click PC In-App Updates + Instant Router Diagnostics</h3>
+            <p>Desktop users on Windows, macOS, and Linux upgrade straight inside the app with a live progress bar. Running a new router firmware? Tap <b>Send Router Info</b> from the login screen to share safe diagnostics with us in one tap.</p>
           </div>
         </div>
-        <div class="wn-card-head">
-          <div class="card-ico"><svg class="ico"><use href="#ic-refresh"/></svg></div>
-          <h3>1-Click PC In-App Updates</h3>
-        </div>
-        <p>Desktop users on Windows, macOS, and Linux can now check for updates and install new releases directly inside the app with a live progress bar — no browser hunting.</p>
       </article>
-    </div>
-
-    <div class="wn-cta reveal">
-      <a class="btn btn-black" href="updates.html">See all updates →</a>
-      <span class="wn-meta">6 files · Windows · Linux · macOS · Android, same version everywhere</span>
     </div>
   </section>
 
-  <!-- ================================================== previews -->
-  <section id="previews" class="section band previews">
-    <p class="kicker reveal">// SAME COCKPIT, EVERY SCREEN</p>
-    <h2 class="reveal">One engine, <span class="hl">every</span> screen</h2>
-    <p class="section-sub reveal">
-      The desktop dashboard and the phone app pull from the same engine, so usage,
-      devices and alerts agree everywhere. This is the real v1.5.0 interface,
-      captured live, exactly how it pans out on a laptop and a Redmi-class phone.
-    </p>
-
-    <div class="screens">
-      <figure class="scr-laptop reveal">
-        <div class="lid">
-          <span class="cam"></span>
-          <img src="assets/preview-laptop.png" width="1600" height="1000"
-               alt="ODU Tracker desktop dashboard: month usage 84.2 of 100 GB, today 3.84 GB, 128 Mbps throughput, last-24h bar chart and live throughput area chart, 5 devices online"
-               loading="lazy">
+  <!-- ================================================ core features hairline grid -->
+  <div class="section-alt">
+    <section id="features" class="section">
+      <div class="sec-head">
+        <div class="sec-head-copy">
+          <div class="sec-label">Architecture &amp; Capabilities</div>
+          <h2 class="sec-title">Everything local. <span class="serif-i">Zero cloud.</span></h2>
+          <p class="sec-sub">Built to run directly beside your router — no accounts, no remote telemetry, no waiting for a web portal to load.</p>
         </div>
-        <div class="deck"><span class="keys"></span><span class="pad"></span></div>
-        <figcaption><span class="scr-tag">DESKTOP APP</span> Windows · Linux · sidebar with 7 tabs</figcaption>
+      </div>
+
+      <div class="feat-grid reveal">
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-chart"/></svg>
+          <h3>Real-Time Usage &amp; History</h3>
+          <p>Tracks cumulative monthly GB, today's spend, hourly bar charts, and live Rx/Tx speed straight from your router's counters.</p>
+        </article>
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-devices"/></svg>
+          <h3>Deduplicated Device Radar</h3>
+          <p>Clean live roster of every Wi-Fi and LAN device with vendor lookup, MAC/IP, custom icons, one-tap removal, or bulk reset.</p>
+        </article>
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-shield"/></svg>
+          <h3>Live Threat Alerts</h3>
+          <p>Scores newly joined devices for randomized MACs, unknown vendors, and unusual hostnames so intruders stand out immediately.</p>
+        </article>
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-pause"/></svg>
+          <h3>Soft Cut &amp; Captive Gate</h3>
+          <p>Pause noisy devices cleanly or put guests behind a local voucher portal — they get zero internet until they claim a valid code.</p>
+        </article>
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-gauge"/></svg>
+          <h3>On-Demand Speed Tests</h3>
+          <p>Measure actual download, upload, and ping from the same cockpit and keep a local history to verify your ISP speed.</p>
+        </article>
+        <article class="feat-cell">
+          <svg class="ico ico-lg feat-ico"><use href="#ic-db"/></svg>
+          <h3>100% Private Local Storage</h3>
+          <p>Your router credentials and traffic logs live strictly in a local SQLite database on your PC or phone. Nothing ever leaves your LAN.</p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================================================ real screenshots -->
+  <section id="previews" class="section">
+    <div class="sec-head">
+      <div class="sec-head-copy">
+        <div class="sec-label">Same Engine Everywhere</div>
+        <h2 class="sec-title">Desktop power, <span class="serif-i">pocket speed.</span></h2>
+        <p class="sec-sub">Real live captures from the desktop dashboard and Android phone app — backed by the exact same local engine.</p>
+      </div>
+    </div>
+
+    <div class="gallery-stage">
+      <figure class="frame-card reveal">
+        <img src="assets/preview-laptop.png" width="1600" height="1000"
+             alt="ODU Tracker desktop dashboard showing 84.2 GB month usage, live throughput, and connected devices"
+             loading="lazy">
+        <figcaption class="frame-cap">
+          <b>DESKTOP APP</b>
+          <span>Windows · Linux · macOS · Full 7-tab cockpit + Vouchers</span>
+        </figcaption>
       </figure>
 
-      <figure class="scr-phone reveal">
-        <div class="phn">
-          <span class="island"></span>
-          <span class="pk long"></span><span class="pk"></span>
-          <img src="assets/preview-phone.png" width="520" height="1126"
-               alt="ODU Tracker phone view: amber ring at 84 of 100 GB this month, today 3.84 GB, live rate 128.4 Mbps, 5G SA signal, data usage card with 24 h bars and bottom tab bar"
-               loading="lazy">
-        </div>
-        <figcaption><span class="scr-tag">PHONE VIEW</span> inside every APK · 4 tabs, one thumb</figcaption>
+      <figure class="frame-card reveal">
+        <img src="assets/preview-phone.png" width="520" height="1126"
+             alt="ODU Tracker mobile view showing amber usage ring, live Mbps, and 5G SA signal"
+             loading="lazy">
+        <figcaption class="frame-cap">
+          <b>ANDROID APK</b>
+          <span>Lean 4-tab console</span>
+        </figcaption>
       </figure>
     </div>
   </section>
 
-  <!-- ================================================== voucher access -->
-  <section id="voucher" class="section">
-    <p class="kicker reveal">// VOUCHERS · INCLUDED FROM v1.5.0</p>
-    <h2 class="reveal">One code, <span class="hl">one device</span></h2>
-    <p class="section-sub reveal">
-      From v1.5.0 the <b>Vouchers</b> feature - guest data codes, the shared SIM
-      pool and the claim portal - is <b>included in the ₦2,500 unlock</b>. One
-      payment opens every tab, vouchers included: no second code, no add-on to
-      buy. It lives in the <b>desktop app</b> (Windows, Linux &amp; macOS) - the
-      phone app keeps the lean 4-tab console.
-    </p>
+  <!-- ================================================ unified interactive download hub -->
+  <div class="section-alt">
+    <section id="download" class="section">
+      <span id="fibrex" style="position:relative;top:-90px"></span>
+      <span id="airtel" style="position:relative;top:-90px"></span>
 
-    <ol class="steps">
-      <li class="reveal"><span class="step-n">01</span><div><b>Try it free first</b><span>First launch opens a <strong>24-hour free trial</strong> of everything - Vouchers tab included. Like it? Pay the one-time <strong>₦2,500</strong> with Paystack: card, bank transfer or USSD.</span></div></li>
-      <li class="reveal"><span class="step-n">02</span><div><b>Every tab unlocks</b><span>Usage, devices, alerts, speed tests, enforcement <strong>and the Vouchers tab</strong> open together. Mint codes, cap the shared pool, arm the claim portal - nothing extra to buy.</span></div></li>
-      <li class="reveal"><span class="step-n">03</span><div><b>Keep your licence code</b><span>Copy the code shown after paying. Reinstall the app on the same device and paste it back in - same device, same code, no second payment.</span></div></li>
-    </ol>
+      <div class="sec-head">
+        <div class="sec-head-copy">
+          <div class="sec-label">Direct Official Installers</div>
+          <h2 class="sec-title">Every router, <span class="serif-i">one build.</span></h2>
+          <p class="sec-sub">Pick your router below to see what's supported, then grab the installer for your device. Every build auto-detects your gateway on launch — <b>24-hour free trial</b> included.</p>
+        </div>
+      </div>
 
-    <p class="vnote reveal">
-      Bought a <b>voucher unlock before v1.5.0</b>? Your code still works on
-      that device - and the ₦2,500 unlock now covers everything anyway. One
-      code works on <b>one device only</b>: it can't be shared with a friend
-      or carried over by copying the app to another phone or PC.
-    </p>
+      <!-- Segmented Router Switcher (replaces 15 duplicate cards!) -->
+      <div class="router-tabs" role="tablist" aria-label="Select your router">
+        <button type="button" class="rtab on" role="tab" aria-selected="true" data-router="mtn">MTN 5G ODU (ZLT)</button>
+        <button type="button" class="rtab" role="tab" aria-selected="false" data-router="fibrex">MTN FibreX (ZTE)</button>
+        <button type="button" class="rtab" role="tab" aria-selected="false" data-router="airtel">Airtel 5G ODU</button>
+      </div>
 
-    <div class="vcta reveal">
-      <a class="btn btn-black" href="#pricing">See what ₦2,500 unlocks</a>
-      <a class="btn btn-white" href="https://wa.me/2348118994701" target="_blank" rel="noopener">Contact Us · +234 811 899 4701</a>
-      <a class="btn btn-white" href="https://www.tiktok.com/@leke_abudu" target="_blank" rel="noopener">Chat on TikTok · @leke_abudu</a>
+      <div class="router-panel on" data-rpanel="mtn">
+        <b>Full feature support:</b> Usage &amp; history, live speed, device radar with nicknames &amp; bedtime schedules, threat alerts, 5G signal alignment meter, on-demand speed tests, <b>Soft Cut, and the full Vouchers + QR captive portal</b>. Auto-probes <code>192.168.0.1</code> and <code>192.168.254.1</code>.
+      </div>
+
+      <div class="router-panel" data-rpanel="fibrex">
+        <b>MTN FibreX (ZTE Gateway):</b> Same installer — auto-detects your FibreX gateway on sign-in and reports <b>month usage, connected devices, live speed, and alerts</b>.
+        <div class="router-warn">
+          <strong>Monitor mode note:</strong> Vouchers, SIM data cap, MAC gate, and captive portal stay hidden on FibreX because ZTE gateway firmware does not expose those router controls.
+        </div>
+      </div>
+
+      <div class="router-panel" data-rpanel="airtel">
+        <b>Airtel 5G ODU (ZLT Firmware):</b> Same installer — auto-probes <code>192.168.1.1</code> (single-box) and <code>192.168.254.1</code> (indoor/outdoor split) so there's no IP to type in.
+        <div class="router-warn">
+          <strong>Monitor mode note:</strong> Usage, connected devices, signal meter, alerts, report card, and speed tests all work. Vouchers &amp; MAC gate stay hidden on Airtel firmware.
+        </div>
+      </div>
+
+      <div class="dl-grid">
+        <article class="dl-card reveal" data-os="windows">
+          <div class="dl-top">
+            <span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span>
+            <div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div>
+          </div>
+          <p class="dl-file">ODU-Tracker-Setup.exe</p>
+          <a class="btn btn-primary btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
+            Download <span class="dl-size" data-asset="ODU-Tracker-Setup.exe"></span>
+          </a>
+          <p class="dl-alt">No Python needed · <a class="dl-link" data-asset="ODU-Tracker-Portable.exe" href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Portable.exe">Portable exe ↓</a></p>
+        </article>
+
+        <article class="dl-card reveal" data-os="android">
+          <div class="dl-top">
+            <span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span>
+            <div><h3>Android</h3><small>7.0+ · Phone &amp; Tablet</small></div>
+          </div>
+          <p class="dl-file">ODU-Tracker.apk</p>
+          <a class="btn btn-primary btn-block dl-link" data-asset="ODU-Tracker.apk"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
+            Download <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
+          </a>
+          <p class="dl-alt">Open from Files app &amp; allow “install unknown apps”.</p>
+        </article>
+
+        <article class="dl-card reveal" data-os="linux">
+          <div class="dl-top">
+            <span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span>
+            <div><h3>Linux</h3><small>Ubuntu / Debian / Mint</small></div>
+          </div>
+          <p class="dl-file">odu-tracker-amd64.deb</p>
+          <a class="btn btn-primary btn-block dl-link" data-asset="odu-tracker-amd64.deb"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
+            Download <span class="dl-size" data-asset="odu-tracker-amd64.deb"></span>
+          </a>
+          <p class="dl-alt"><code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
+        </article>
+
+        <article class="dl-card reveal" data-os="mac">
+          <div class="dl-top">
+            <span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span>
+            <div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div>
+          </div>
+          <p class="dl-file">ODU-Tracker-arm64.dmg</p>
+          <a class="btn btn-primary btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
+            Download <span class="dl-size" data-asset="ODU-Tracker-arm64.dmg"></span>
+          </a>
+          <p class="dl-alt">Drag to Applications; right-click → Open on first launch.</p>
+        </article>
+
+        <article class="dl-card reveal" data-os="chromeos">
+          <div class="dl-top">
+            <span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span>
+            <div><h3>Chromebook</h3><small>APK or Linux Crostini</small></div>
+          </div>
+          <p class="dl-file">APK or .deb</p>
+          <a class="btn btn-primary btn-block dl-link" data-asset="ODU-Tracker.apk"
+             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
+            Download APK <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
+          </a>
+          <p class="dl-alt">Or install <a class="dl-link" data-asset="odu-tracker-amd64.deb" href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">.deb in Crostini ↓</a></p>
+        </article>
+      </div>
+
+      <details class="dl-help">
+        <summary>Redmi / MIUI Android install help (click to expand)</summary>
+        <ol>
+          <li><b>"Error while parsing package"</b> usually means the download stopped early — delete the partial file and re-download.</li>
+          <li>Install from your phone's <b>Files app</b> rather than the browser's notification bar.</li>
+          <li>Allow <b>Settings → Apps → Manage apps → Files → Install unknown apps</b>.</li>
+          <li>If MIUI security warns, tap <b>Install anyway</b> — every APK is built directly via GitHub Actions from this repo.</li>
+        </ol>
+      </details>
+
+      <p class="dl-footnote" id="dlFallback" hidden>No published release detected yet — buttons link to the GitHub Releases page.</p>
+      <p class="dl-footnote"><b>Direct official downloads</b> — saved straight from GitHub Releases. No mirrors, no trackers, no sign-up.</p>
+    </section>
+  </div>
+
+  <!-- ================================================ 3-step magazine strip -->
+  <section id="how" class="section">
+    <div class="sec-head">
+      <div class="sec-head-copy">
+        <div class="sec-label">First Launch</div>
+        <h2 class="sec-title">Online in <span class="serif-i">three steps.</span></h2>
+      </div>
+    </div>
+
+    <div class="steps-row reveal">
+      <div class="step-col">
+        <span class="step-num">01</span>
+        <h3>Install</h3>
+        <p>Run the installer for your OS. Everything ships bundled inside — no Python, no Node, no browser extensions.</p>
+      </div>
+      <div class="step-col">
+        <span class="step-num">02</span>
+        <h3>Connect</h3>
+        <p>Join your ODU Wi-Fi or Ethernet. The app probes <code>192.168.0.1</code>, <code>192.168.254.1</code>, and <code>192.168.1.1</code> automatically.</p>
+      </div>
+      <div class="step-col">
+        <span class="step-num">03</span>
+        <h3>Drive</h3>
+        <p>Sign in once with your router's admin password. The app maintains its own local session and logs live metrics immediately.</p>
+      </div>
+    </div>
+
+    <div class="callout-warn reveal">
+      <div>
+        <b>Router penalty-box reminder:</b> ZLT ODU firmware allows only <b>3 wrong admin passwords</b> before locking logins for ~26 hours. Always check your router sticker first — never brute-force logins in the app or browser.
+      </div>
     </div>
   </section>
 
-  <!-- ================================================== pricing -->
-  <section id="pricing" class="section price-band">
-    <p class="kicker reveal">// PRICING · PAY ONCE, INSIDE THE APP</p>
-    <h2 class="reveal">One price, <span class="hl">for life</span></h2>
-    <p class="section-sub reveal">
-      <b>24 hours free</b>, then <b>₦2,500 once</b> - no subscription, no
-      renewals, no monthly charge. Pay right on the app with Paystack (card,
-      bank transfer, USSD), get a licence code, keep it forever.
-      <b>The Vouchers tab is included</b> - one price, every feature.
-    </p>
-
-    <div class="cards">
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-wallet"/></svg></div>
-        <div class="wn-tag">ONE-TIME</div>
-        <h3>The whole tracker</h3>
-        <p>Usage charts, device radar with nicknames / soft-cut / schedules / trust, threat
-           alerts, on-demand speed tests, 5G signal meter, the guest Wi-Fi gate - Windows,
-           Linux, macOS, Android and Chromebook. Bound to <b>one device</b>;
-           your code re-activates it after a reinstall.</p>
-        <b class="price">₦2,500</b>
-      </article>
-      <article class="card reveal">
-        <div class="card-ico"><svg class="ico"><use href="#ic-ticket"/></svg></div>
-        <div class="wn-tag">INCLUDED</div>
-        <h3>Vouchers tab</h3>
-        <p>Guest data codes, offline QR &amp; WhatsApp cards, ₦ revenue tracking, shared SIM pool and the
-           claim portal - <b>included</b> in the ₦2,500 from v1.5.0. No
-           separate purchase, no second unlock code.</p>
-        <b class="price">included</b>
-      </article>
-    </div>
-
-    <p class="section-sub reveal" style="text-align:center">
-      Paid already on this device? Your saved device code unlocks the app
-      again after a reinstall - same device, same code, no second payment.
-    </p>
-  </section>
-
-  <!-- ================================================== download -->
-  <section id="download" class="section">
-    <p class="kicker reveal">// DOWNLOADS · DIRECT INSTALLERS</p>
-    <h2 class="reveal">Every platform, <span class="hl">one build</span></h2>
-    <p class="section-sub reveal">Grab the installer for your machine - Windows,
-      Linux, macOS, Android and Chromebook, all cut from the same release tag.
-      First launch opens a <b>24-hour free trial</b>, then the one-time
-      <b>₦2,500 unlock</b>. No mirrors, no sign-up: the browser saves the file
-      straight from the official release.</p>
-
-    <div class="dl-grid">
-      <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-Setup.exe"></span>
-        </a>
-        <p class="dl-alt">one-click installer, engine bundled - no Python needed ·
-          <a class="dl-link" data-asset="ODU-Tracker-Portable.exe"
-             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Portable.exe">portable exe ↓</a></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint · Chromebook</small></div></header>
-        <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
-          ⤓ Download <span class="dl-size" data-asset="odu-tracker-amd64.deb"></span>
-        </a>
-        <p class="dl-alt"><code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-arm64.dmg"></span>
-        </a>
-        <p class="dl-alt">drag <b>ODU Tracker</b> to Applications; unsigned builds need
-           <b>right-click → Open</b> the first time. Intel Macs: no build yet.</p>
-      </article>
-
-      <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt">sideload it, allow your browser to “install unknown apps”</p>
-        <details class="dl-help">
-          <summary>Redmi / MIUI won't install? Open this</summary>
-          <ol>
-            <li><b>"Error while parsing package"</b> almost always means the download was cut
-                short, not a bad file. If your file is smaller than the size shown when
-                downloads reopen, delete it and redownload.</li>
-            <li>After downloading, open the APK from the <b>Files app</b> on the phone;
-                the browser's own install prompt can leave a half file behind.</li>
-            <li>Allow <b>Settings → Apps → Manage apps → Files → Install unknown apps</b>
-                (or the browser you downloaded with).</li>
-            <li>If MIUI's security scan warns, choose <b>install anyway</b>. The APK is
-                CI-built from this repo's own release, nothing repacked.</li>
-          </ol>
-        </details>
-      </article>
-
-      <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
-        <p class="dl-file">YOU GET <b>APK or .deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download APK <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt"><b>Way 1 · Android app:</b> turn on
-           <b>Settings → Developers → Linux + ADB debugging</b>, then
-           <code>adb connect arc</code> and <code>adb install ODU-Tracker.apk</code>.
-           Nothing gets wiped; console stays phone-class, so enforcement stays
-           on a PC.</p>
-        <p class="dl-alt"><b>Way 2 · Linux app:</b> install the .deb in Chrome
-           OS's built-in Linux (Crostini), exactly like any Debian box:
-           <code>sudo dpkg -i odu-tracker-amd64.deb</code> ·
-           <a class="dl-link" data-asset="odu-tracker-amd64.deb"
-              href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">.deb download ↓</a></p>
-      </article>
-    </div>
-    <p class="dl-note reveal">
-      <b>Every button here is a direct download</b> - the browser saves the
-      installer straight from the official release, no mirrors, no trackers, no
-      sign-up. <b>Never the “Source code (zip)” files</b>: those are just the
-      source, not the app.
-    </p>
-  </section>
-
-  <!-- ================================================== fibrex downloads -->
-  <section id="fibrex" class="section">
-    <p class="kicker reveal">// MTN FIBREX · ZTE GATEWAY · DIRECT INSTALLERS</p>
-    <h2 class="reveal">FibreX owners, <span class="hl">start here</span></h2>
-    <p class="section-sub reveal">Got an MTN FibreX box instead of the 5G ODU?
-      The app has its own driver for the ZTE gateway: it signs in through the
-      router's web interface and reports <b>month usage, connected devices and
-      live speed</b>, the same as on the ODU. The buttons are labelled
-      <b>FibreX</b>, but the file your browser saves is still named
-      <b>ODU Tracker</b>, for example <code>ODU-Tracker-Setup.exe</code>.
-      Same build, no separate download: it works out which gateway you have on
-      first launch. Nothing extra to configure.</p>
-
-    <div class="dl-grid">
-      <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-Setup.exe"></span>
-        </a>
-        <p class="dl-alt">engine bundled - no Python needed ·
-          <a class="dl-link" data-asset="ODU-Tracker-Portable.exe"
-             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Portable.exe">portable exe ↓</a></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
-        <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
-          ⤓ Download <span class="dl-size" data-asset="odu-tracker-amd64.deb"></span>
-        </a>
-        <p class="dl-alt"><code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-arm64.dmg"></span>
-        </a>
-        <p class="dl-alt">unsigned builds need <b>right-click → Open</b> the first time</p>
-      </article>
-
-      <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone & tablet</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt">sideload it, allow your browser to “install unknown apps”</p>
-      </article>
-
-      <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways</small></div></header>
-        <p class="dl-file">YOU GET <b>APK or .deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download APK <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt">Linux (Crostini) route:
-           <code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
-      </article>
-    </div>
-
-    <div class="warn reveal">
-      <span class="warn-badge">⚠ What differs on FibreX</span>
-      <p><b>Vouchers, the SIM data cap, the MAC gate and the captive portal
-      stay hidden on FibreX.</b> Those four drive the 5G ODU's own firmware,
-      and a ZTE gateway does not expose them, so the app runs FibreX in
-      <b>monitor mode</b> instead of showing buttons that would do nothing.
-      On a Chromebook, the two install routes are the same ones written
-      under the <a class="dl-link" href="#download">main downloads</a>.</p>
-    </div>
-
-    <p class="dl-note reveal">
-      Sign in with the router's own admin password (printed on the label, or
-      whatever it was changed to). The app only ever <b>reads</b> from the
-      gateway, it never writes a setting back. Gateway firmware varies by
-      revision - if a reading comes back empty or the sign-in is refused,
-      tell us what model number is on the label and we will align the driver.
-    </p>
-  </section>
-
-  <!-- ================================================== airtel downloads -->
-  <section id="airtel" class="section">
-    <p class="kicker reveal">// AIRTEL ODU · ZLT FIRMWARE · DIRECT INSTALLERS</p>
-    <h2 class="reveal">Airtel ODU owners, <span class="hl">start here</span></h2>
-    <p class="section-sub reveal">Got an Airtel ODU instead of the MTN one?
-      Same app, no separate download: it signs in through the router's own
-      web interface and reports <b>month usage, connected devices, signal and
-      alerts</b>, the same as on the MTN ODU. The buttons are labelled
-      <b>Airtel</b>, but the file your browser saves is still named
-      <b>ODU Tracker</b>, for example <code>ODU-Tracker-Setup.exe</code>.
-      The engine works out which ODU you have when you sign in, so there is
-      nothing to pick and nothing extra to configure. Your router's own
-      status page shows its address: <code>192.168.1.1</code> on a
-      single-box Airtel ODU, <code>192.168.254.1</code> when a separate
-      indoor unit sits in the path. The app probes both on its own, so
-      there is no address to type in.</p>
-
-    <div class="dl-grid">
-      <article class="dl-card reveal" data-os="windows">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-win"/></svg></span><div><h3>Windows</h3><small>10 / 11 · 64-bit</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-Setup.exe</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-Setup.exe"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Setup.exe">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-Setup.exe"></span>
-        </a>
-        <p class="dl-alt">engine bundled - no Python needed ·
-          <a class="dl-link" data-asset="ODU-Tracker-Portable.exe"
-             href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-Portable.exe">portable exe ↓</a></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="linux">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-linux"/></svg></span><div><h3>Linux</h3><small>Debian / Ubuntu / Mint</small></div></header>
-        <p class="dl-file">YOU GET <b>odu-tracker-amd64.deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="odu-tracker-amd64.deb"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">
-          ⤓ Download <span class="dl-size" data-asset="odu-tracker-amd64.deb"></span>
-        </a>
-        <p class="dl-alt"><code>sudo dpkg -i odu-tracker-amd64.deb</code></p>
-      </article>
-
-      <article class="dl-card reveal" data-os="mac">
-        <header><span class="dl-ico"><svg class="ico fill"><use href="#ic-mac"/></svg></span><div><h3>macOS</h3><small>Apple Silicon (M1–M4)</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker-arm64.dmg</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker-arm64.dmg"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker-arm64.dmg">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker-arm64.dmg"></span>
-        </a>
-        <p class="dl-alt">unsigned builds need <b>right-click → Open</b> the first time</p>
-      </article>
-
-      <article class="dl-card reveal" data-os="android">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-android"/></svg></span><div><h3>Android</h3><small>7.0+ · phone &amp; tablet</small></div></header>
-        <p class="dl-file">YOU GET <b>ODU-Tracker.apk</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt">sideload it, allow your browser to “install unknown apps”</p>
-      </article>
-
-      <article class="dl-card reveal" data-os="chromeos">
-        <header><span class="dl-ico"><svg class="ico"><use href="#ic-chrome"/></svg></span><div><h3>Chromebook</h3><small>Chrome OS · two ways, no dev mode</small></div></header>
-        <p class="dl-file">YOU GET <b>APK or .deb</b></p>
-        <a class="btn btn-black btn-block dl-link" data-asset="ODU-Tracker.apk"
-           href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/ODU-Tracker.apk">
-          ⤓ Download APK <span class="dl-size" data-asset="ODU-Tracker.apk"></span>
-        </a>
-        <p class="dl-alt"><b>Way 1 · Android app:</b> turn on
-           <b>Settings → Developers → Linux + ADB debugging</b>, then
-           <code>adb connect arc</code> and <code>adb install ODU-Tracker.apk</code>.</p>
-        <p class="dl-alt"><b>Way 2 · Linux app:</b> install the .deb in Chrome
-           OS's built-in Linux (Crostini), exactly like any Debian box:
-           <code>sudo dpkg -i odu-tracker-amd64.deb</code> ·
-           <a class="dl-link" data-asset="odu-tracker-amd64.deb"
-              href="https://github.com/Ademileke12/odu-tracker/releases/latest/download/odu-tracker-amd64.deb">.deb download ↓</a></p>
-      </article>
-    </div>
-
-    <div class="warn reveal">
-      <span class="warn-badge">⚠ What differs on Airtel</span>
-      <p><b>Vouchers, the SIM data cap, the MAC gate and the captive portal
-      stay hidden on Airtel ODUs.</b> Those four are driven by the router's
-      MAC-filter commands, and Airtel's firmware does not expose them. The
-      app asks your router which commands it answers when you sign in and
-      hides the rest, so it runs Airtel in <b>monitor mode</b> instead of
-      showing buttons that would do nothing. <b>Usage, connected devices,
-      signal, alerts, the report card and speed tests all work as
-      usual.</b></p>
-    </div>
-
-    <p class="dl-note reveal">
-      Sign in with the router's own admin password (printed on the label, or
-      whatever it was changed to). The app reads from the router the same way
-      it does on the MTN ODU. Router firmware varies by revision - if a
-      reading comes back empty or the sign-in is refused, tell us the model
-      number on the label and we will align the driver.
-    </p>
-  </section>
-
-  <!-- ================================================== how -->
-  <section id="how" class="section band">
-    <p class="kicker reveal">// FIRST START</p>
-    <h2 class="reveal">Online in three steps</h2>
-    <ol class="steps">
-      <li class="reveal"><span class="step-n">01</span><div><b>Install</b><span>Run the installer for your platform. Everything ships inside, no Python, no Node, no admin panel.</span></div></li>
-      <li class="reveal"><span class="step-n">02</span><div><b>Connect</b><span>Join the ODU's Wi-Fi / Ethernet. The app probes the usual ODU addresses (<code>192.168.0.1</code>, <code>192.168.254.1</code>, <code>192.168.1.1</code>) and confirms it's really your ODU.</span></div></li>
-      <li class="reveal"><span class="step-n">03</span><div><b>Drive</b><span>Sign in once with your ODU admin password, the app keeps its own session and starts logging immediately.</span></div></li>
-    </ol>
-
-    <div class="warn reveal">
-      <span class="warn-badge">⚠ Penalty box</span>
-      <p>The ODU firmware allows only <b>3 wrong login attempts</b>, then locks the web login for ~26 h.
-      The app stores your password locally and re-auths silently, so never brute-force it,
-      in the app or anywhere else.</p>
-    </div>
-  </section>
-
-  <!-- monetization: ONE unobtrusive slot. Renders only once you fill
-       AD_CLIENT in script.js; blank = nothing loads, zero layout shift -->
   <div class="adslot" id="adSlot" aria-hidden="true"></div>
 
-  <!-- ================================================== support -->
-  <section id="support" class="section support">
-    <p class="kicker reveal">// OPTIONAL</p>
-    <h2 class="reveal">Want to support the developer?</h2>
-    <p class="section-sub reveal">₦2,500 once unlocks the app for life - if it helped you anyway, a tip is welcome. Need help? <a href="https://wa.me/2348118994701" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline">Contact Us on WhatsApp (+234 811 899 4701)</a>.</p>
-    <div class="support-card reveal">
-      <span class="support-badge">Send donations to</span>
-      <p class="support-acct" id="supportAcct">9018873250</p>
-      <dl class="support-meta">
-        <div><dt>Bank</dt><dd>OPay</dd></div>
-        <div><dt>Account name</dt><dd>Samuel Abudu</dd></div>
-      </dl>
-      <button type="button" class="btn btn-black" id="copyAcct">Copy account number</button>
-    </div>
-  </section>
+  <!-- ================================================ transparent pricing + human support -->
+  <div class="section-alt">
+    <section id="pricing" class="section">
+      <span id="support" style="position:relative;top:-90px"></span>
+      <div class="sec-head">
+        <div class="sec-head-copy">
+          <div class="sec-label">Pricing &amp; Support</div>
+          <h2 class="sec-title">One price, <span class="serif-i">for life.</span></h2>
+          <p class="sec-sub">Start with 24 hours completely free. Unlock once inside the app via Paystack (card, bank transfer, or USSD) — no subscriptions, ever.</p>
+        </div>
+      </div>
 
-  <!-- ================================================== footer -->
-  <footer class="footer">
-    <div class="footer-brand">
-      <svg class="footer-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="48" height="48" rx="13" fill="#ffb632"/>
-        <circle cx="24" cy="26" r="12" fill="none" stroke="#0a0a0a" stroke-width="5.5"/>
-        <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
-        <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
-      </svg>
-      ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.7</span></span>
-    </div>
-    <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
-    <p class="footer-links">
-      <a href="updates.html">Updates</a> ·
-      <a href="mailto:srimpkoyonko@gmail.com?subject=ODU%20Tracker%20issue">Report an issue</a>
-    </p>
-    <p class="footer-badge">
-      <a href="https://launchpad.ng/launch/odu-tracker" rel="noopener">
-        <img src="https://launchpad.ng/badge/odu-tracker" alt="ODU Tracker on LaunchPad" width="200" height="44" loading="lazy">
-      </a>
-    </p>
-    <p class="fineprint">Not affiliated with MTN, Airtel or ZLT. Router API reverse-engineered from the vendor's own web UI. All monitoring runs locally.</p>
-    <p class="hint">psst, ↑ ↑ ↓ ↓ ← → ← → B A</p>
-  </footer>
+      <div class="split-2">
+        <div class="price-panel reveal">
+          <div class="sec-label" style="margin:0">LIFETIME DEVICE LICENCE</div>
+          <div class="price-big">₦2,500 <small>once · no renewals</small></div>
+          <ul class="check-list">
+            <li><b>24-hour full free trial</b> on first launch — test every tab before paying.</li>
+            <li><b>Vouchers tab included</b> — offline QR cards, WhatsApp share &amp; captive portal at no extra cost.</li>
+            <li><b>Usage, device radar, schedules &amp; 5G meter</b> unlocked permanently on your device.</li>
+            <li><b>Keep your unlock code</b> — reinstalling on the same device reactivates with zero second payment.</li>
+          </ul>
+          <a class="btn btn-primary" href="#download" style="align-self:flex-start">Download &amp; Start Free Trial →</a>
+        </div>
+
+        <div class="support-panel reveal">
+          <div class="sec-label" style="margin:0">DIRECT HUMAN SUPPORT &amp; TIP JAR</div>
+          <h3 style="font-size:1.35rem">Need help or want to tip the developer?</h3>
+          <p style="font-size:14.5px;color:var(--ink-2)">Stuck with a router model, payment check, or setup question? Message us directly on WhatsApp or TikTok.</p>
+
+          <div class="acct-box">
+            <span class="sec-label" style="margin:0">OPTIONAL DONATION ACCOUNT</span>
+            <div class="acct-num" id="supportAcct">9018873250</div>
+            <div class="acct-meta">
+              <span>Bank: <b>OPay</b></span>
+              <span>Name: <b>Samuel Abudu</b></span>
+            </div>
+            <button type="button" class="btn btn-ghost" id="copyAcct" style="align-self:flex-start;padding:8px 14px;font-size:13px">Copy account number</button>
+          </div>
+
+          <div class="support-links">
+            <a class="btn btn-primary" href="https://wa.me/2348118994701" target="_blank" rel="noopener">
+              <svg class="ico ico-sm"><use href="#ic-phone"/></svg>
+              WhatsApp · +234 811 899 4701
+            </a>
+            <a class="btn btn-ghost" href="https://www.tiktok.com/@leke_abudu" target="_blank" rel="noopener">TikTok · @leke_abudu</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
 </main>
+
+<!-- ================================================ quiet winter horizon + sleigh -->
+<div class="winter-horizon" aria-hidden="true">
+  <svg class="sleigh-fly" viewBox="0 0 180 34" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 24 C18 28, 38 28, 46 22 L42 15 L18 15 L14 21 Z M10 26 C18 32, 42 32, 52 24 L50 22 C41 29, 19 29, 12 24 Z"/>
+    <circle cx="28" cy="11" r="4"/>
+    <path d="M25 8 L33 6 L30 11 Z"/>
+    <path d="M46 20 L84 18 M84 18 L120 17" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <path d="M84 19 L96 17 L102 12 L106 13 L103 18 L99 26 L96 26 L98 20 L88 21 L86 26 L83 26 Z"/>
+    <path d="M102 12 L100 6 M103 11 L106 7" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <path d="M122 18 L134 16 L140 11 L144 12 L141 17 L137 25 L134 25 L136 19 L126 20 L124 25 L121 25 Z"/>
+    <path d="M140 11 L138 5 M141 10 L144 6" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <circle cx="145" cy="12" r="1.6" fill="#d92626"/>
+  </svg>
+  <svg class="pine-line" viewBox="0 0 1440 28" preserveAspectRatio="none" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0 28 L0 22 L40 22 L52 6 L64 22 L85 22 L95 10 L105 22 L210 22 L222 8 L234 22 L420 22 L434 5 L448 22 L470 22 L480 12 L490 22 L760 22 L772 9 L784 22 L1020 22 L1034 6 L1048 22 L1068 22 L1078 13 L1088 22 L1310 22 L1324 7 L1338 22 L1440 22 L1440 28 Z"/>
+  </svg>
+</div>
+
+<!-- ================================================ footer -->
+<footer class="site-footer">
+  <div class="footer-in">
+    <div class="footer-left">
+      <div class="footer-brand">
+        <svg class="footer-mark" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="48" height="48" rx="13" fill="#f5a623"/>
+          <circle cx="24" cy="26" r="12" fill="none" stroke="#121210" stroke-width="5.5"/>
+          <circle cx="24" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="50 75.4" transform="rotate(-90 24 26)"/>
+          <circle cx="24" cy="26" r="3" fill="#121210"/>
+        </svg>
+        <span>ODU TRACKER</span>
+        <span style="font-family:var(--mono);font-size:11.5px;color:var(--ink-3);font-weight:600" class="footer-ver">v2.1.7</span>
+      </div>
+      <span>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></span>
+    </div>
+
+    <div class="footer-links">
+      <a href="updates.html">Changelog</a>
+      <a href="#download">Downloads</a>
+      <a href="#pricing">Pricing</a>
+      <a href="https://wa.me/2348118994701" target="_blank" rel="noopener">WhatsApp</a>
+      <a href="mailto:srimpkoyonko@gmail.com?subject=ODU%20Tracker%20issue">Report an issue</a>
+    </div>
+
+    <a href="https://launchpad.ng/launch/odu-tracker" rel="noopener">
+      <img src="https://launchpad.ng/badge/odu-tracker" alt="ODU Tracker on LaunchPad" width="180" height="40" loading="lazy">
+    </a>
+  </div>
+
+  <div class="footer-fine">
+    <span>Not affiliated with MTN, Airtel or ZLT. Router API reverse-engineered from the vendor's own web UI. All monitoring runs locally.</span>
+    <span>psst, ↑ ↑ ↓ ↓ ← → ← → B A</span>
+  </div>
+</footer>
+
+<!-- Floating Quick-Jump Dock (shows after scrolling past hero) -->
+<nav class="float-nav" id="floatNav" aria-label="Quick section jump">
+  <a href="#top">Top</a>
+  <a href="#whatsnew">New</a>
+  <a href="#download">Download</a>
+  <a href="#pricing">Pricing</a>
+  <a href="https://wa.me/2348118994701" target="_blank" rel="noopener">WhatsApp</a>
+</nav>
 
 <div class="xmas-toast" id="xmasToast" role="status" aria-live="polite"></div>
 <script src="script.js"></script>

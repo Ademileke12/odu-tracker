@@ -434,3 +434,52 @@ function disengageBoost() {
   // Friendly wave greeting shortly after first load
   setTimeout(() => showGreeting(false), 1200);
 })();
+
+/* ------------------------------------------------ interactive cockpit tabs, router hub tabs & float rail */
+(function interactiveUI() {
+  /* Hero Interactive Cockpit Simulator Tabs */
+  const ctabs = [...document.querySelectorAll('[data-ctab]')];
+  const cpanels = [...document.querySelectorAll('[data-cpanel]')];
+  ctabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.ctab;
+      ctabs.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      cpanels.forEach((p) => p.classList.toggle('on', p.dataset.cpanel === id));
+    });
+  });
+
+  /* Unified Router Download Hub Tabs (MTN / FibreX / Airtel) */
+  const rtabs = [...document.querySelectorAll('[data-router]')];
+  const rpanels = [...document.querySelectorAll('[data-rpanel]')];
+  function selectRouter(key) {
+    if (!rtabs.length) return;
+    rtabs.forEach((b) => {
+      const on = b.dataset.router === key;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    rpanels.forEach((p) => p.classList.toggle('on', p.dataset.rpanel === key));
+  }
+  rtabs.forEach((btn) => btn.addEventListener('click', () => selectRouter(btn.dataset.router)));
+  document.querySelectorAll('[data-jump-router]').forEach((a) => {
+    a.addEventListener('click', () => selectRouter(a.dataset.jumpRouter));
+  });
+  function syncRouterHash() {
+    const h = location.hash.replace('#', '');
+    if (h === 'fibrex' || h === 'airtel') selectRouter(h);
+  }
+  syncRouterHash();
+  addEventListener('hashchange', syncRouterHash);
+
+  /* Floating Quick-Jump Rail */
+  const floatNav = document.getElementById('floatNav');
+  if (floatNav) {
+    const onScroll = () => floatNav.classList.toggle('show', window.scrollY > 420);
+    onScroll();
+    addEventListener('scroll', onScroll, { passive: true });
+  }
+})();
