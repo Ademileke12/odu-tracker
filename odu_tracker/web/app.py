@@ -368,7 +368,7 @@ def create_app(cfg: Config, poller: Poller):
             )
         if info.get("driver_diag"):
             dd = info["driver_diag"]
-            lines.append("Driver diag: " + str(dd)[:1500])
+            lines.append("Driver diag: " + str(dd)[:2400])
         if info["xml_calls"]:
             lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
         if info["endpoints"]:

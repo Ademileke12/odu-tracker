@@ -1150,8 +1150,17 @@ function renderHome(st, rates) {
   $('#today').innerHTML = (st.day_usage || 0).toFixed(2) + '<small> GB</small>';
 
   const sig = st.signal || {};
-  const rsrp = sig.rsrp ? ' · ' + sig.rsrp + ' dBm' : '';
-  $('#sig').innerHTML = (sig.rssi ? sig.rssi + '<small> dBm' + rsrp + '</small>' : '…');
+  const rsrpVal = sig.rsrp_5g || sig.rsrp || '';
+  const rssiVal = sig.rssi_5g || sig.rssi || '';
+  if (rssiVal && rsrpVal) {
+    $('#sig').innerHTML = rssiVal + '<small> dBm · ' + rsrpVal + ' dBm</small>';
+  } else if (rsrpVal) {
+    $('#sig').innerHTML = rsrpVal + '<small> dBm RSRP</small>';
+  } else if (rssiVal) {
+    $('#sig').innerHTML = rssiVal + '<small> dBm</small>';
+  } else {
+    $('#sig').textContent = '…';
+  }
   $('#net').textContent = (st.sys || {}).network_type_str
     || ((st.wan || {}).wan_ip ? 'online' : 'offline');
 
