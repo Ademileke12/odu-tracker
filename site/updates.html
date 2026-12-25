@@ -37,7 +37,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.12</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.13</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -63,7 +63,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v2.1.12</span>
+      <span class="up-chip ok"><i></i>Current build · v2.1.13</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -98,9 +98,20 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v2.1.12</h3>
+          <h3 class="tl-ver">v2.1.13</h3>
           <span class="tl-date">25 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>GoAhead-safe lightweight MTN PT10 polling</b>: removed blind <code>.asp</code> crawling and heavy page scans that could stall single-threaded GoAhead-http (read timeout). PT10 now runs just 2 fast <code>GET /dataapi.xml</code> calls with <code>Connection: close</code> and live rotating token refresh for instant 5G-NSA signal &amp; network telemetry.</li>
+          <li><b>Resilient Router Diagnostics</b>: always includes live <code>Driver diag</code> even if the router homepage times out.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v2.1.12</h3>
+          <span class="tl-date">25 Dec 2026</span>
         </div>
         <ul>
           <li><b>Confirmed live MTN PT10 5G/LTE signal &amp; network telemetry</b>: added the verified PT10 DataAPI hex ID map (<code>FF6DD1B9</code> 5G/LTE carrier list for RSRP, RSRQ, SINR, PCI, ARFCN &amp; band, plus <code>EE...</code> single leaves for 5G-NSA network mode, LTE anchor RSRP/RSRQ/SINR, and connection status) with live rotating <code>token</code> cookie refresh on every poll.</li>
@@ -585,7 +596,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.12</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.13</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">

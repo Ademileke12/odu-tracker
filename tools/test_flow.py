@@ -838,7 +838,9 @@ def test_portal_arm_guards():
     poller = Poller(cfg)
     app = webapp.create_app(cfg, poller)
     c = app.test_client()
-    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}):
+    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         r = c.post("/api/login", json={"password": "x"})
         assert r.get_json().get("ok"), r.get_json()
 

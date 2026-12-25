@@ -441,6 +441,9 @@ class PT10Router:
         self._sess.trust_env = False  # direct LAN, ignore proxy env vars
         self._sess.headers.update({
             "User-Agent": "Mozilla/5.0 (compatible; ODU-Tracker/2.1)",
+            # GoAhead-http is single-threaded with a tiny socket pool; closing
+            # each connection immediately prevents stalling Chrome or diagnose.
+            "Connection": "close",
         })
         self._home_url = self.base + "/"
         self._home_html = ""
@@ -663,362 +666,39 @@ class PT10Router:
 
     # ------------------------------------------------------------ discovery
     def discover(self):
-        """Crawl post-login HTML & JS files (including menu_*.js) to discover
-        exact dataapi.xml URL, wrapper functions in subpage.js, and every leaf
-        node / list ID for 5G/LTE signal, usage, and connected devices."""
-        texts = [(self._home_url, self._home_html)]
-        seen = {self._home_url}
-        queue = []
-        fetched_urls = []
-        subpage_texts = []
+        """Lightweight, strictly passive inspection of static menu*.js files ONLY.
 
-        _SKIP_ASSETS = (
-            "jquery", "bootstrap", "echarts", "chart", "jsencrypt",
-            "css", "str_menu", "lang_", "i18n", "sms", "ussd", "phonebook",
-            "pin", "puk", "firewall", "dmz", "upnp", "ddns", "vpn", "tr069",
-            "cwmp", "backup", "upgrade", "reboot", "log_", "ping", "trace",
-        )
-        _HIGH_PRIO = (
-            "subpage.js", "menu", "mobile", "network", "status", "home",
-            "overview", "info", "signal", "cell", "5g", "lte", "nr", "wan",
-            "wifi", "wlan", "dhcp", "client", "device", "sta", "host",
-            "flow", "stat", "traffic", "usage", "data",
-        )
-
-        def _prio(u: str) -> int:
-            low = u.lower()
-            if "subpage.js" in low:
-                return 0
-            if "menu" in low and low.endswith(".js"):
-                return 1
-            if any(k in low for k in _HIGH_PRIO):
-                return 2
-            return 3
-
-        def _extract_links(base_url, text):
-            links = []
-            bases = [base_url]
-            if "/js/" in base_url or base_url.endswith(".js"):
-                bases = [self._home_url, self.base + "/pub/", base_url]
-            for pat in (
-                r'<script[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
-                r'<i?frame[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
-                r'<a[^>]+href\s*=\s*["\']?([^"\'\s>#]+\.(?:html?|asp)[^"\'\s>#]*)',
-                r'["\']([A-Za-z0-9_./\-]+\.(?:html?|asp|js)(?:\?[^"\'\s<>]*)?)["\']',
-            ):
-                for raw in re.findall(pat, text or "", re.I):
-                    raw_clean = raw.strip().split("#", 1)[0].split("?", 1)[0]
-                    if not raw_clean or len(raw_clean) > 120:
-                        continue
-                    low = raw_clean.lower()
-                    if low.startswith(("http://", "https://")) and self.ip not in low:
-                        continue
-                    if any(sk in low for sk in _SKIP_ASSETS):
-                        continue
-                    is_page = low.endswith((".htm", ".html", ".asp"))
-                    target_bases = (bases if (is_page or low.endswith(".js")) and not raw_clean.startswith("/") else [base_url])
-                    for b in target_bases:
-                        u = urllib.parse.urljoin(b, raw_clean)
-                        if self.ip in u and u not in seen and u not in links:
-                            links.append(u)
-            return links
-
-        # Always inspect subpage.js and top-level menu/status pages first
-        for seed in (
-            "/pub/js/subpage.js", "/js/subpage.js",
+        IMPORTANT: Never crawl unknown .asp pages or fire dozens of requests at
+        GoAhead-http — GoAhead is single-threaded and .asp endpoints can invoke
+        blocking/logout/reboot C handlers on the router. We only read up to 8
+        static menu JS files (read-only) and record any .asp filenames they
+        reference in diagnostics without fetching them.
+        """
+        self._discovered = True
+        menu_seeds = (
             "/menu.js", "/pmenu.js",
-            "/menu_mobile.js", "/menu_network.js", "/menu_wifi.js",
-            "/menu_home.js", "/menu_status.js", "/menu_settings.js",
-            "/mobile.htm", "/network.htm", "/wifi.htm", "/home.htm",
-            "/overview.htm", "/status.htm", "/info.htm", "/device.htm",
-        ):
-            u = self.base + seed
-            if u not in seen and u not in queue:
-                queue.append(u)
-        for nxt in _extract_links(self._home_url, self._home_html):
-            if nxt not in seen and nxt not in queue:
-                queue.append(nxt)
-
-        fetched = 0
-        while queue and fetched < 75:
-            queue.sort(key=_prio)
-            u = queue.pop(0)
-            if u in seen:
-                continue
-            seen.add(u)
+            "/menu_network.js", "/menu_mobile.js",
+            "/menu_wifi.js", "/menu_home.js",
+            "/menu_status.js", "/menu_settings.js",
+        )
+        fetched_urls = []
+        menu_refs = []
+        for path in menu_seeds:
             try:
-                r = self._get(u, referer=self._home_url, timeout=2.0)
+                r = self._get(path, referer=self.base + "/index.htm", timeout=1.5)
                 if not r.ok or not r.text or self._looks_logged_out(r.text):
                     continue
-                fetched += 1
                 rel = r.url.replace(self.base, "")
                 fetched_urls.append(rel)
-                texts.append((rel, r.text))
-                if "subpage.js" in rel.lower():
-                    subpage_texts.append(r.text)
-                # Follow links from ALL non-vendor .htm, .html, .asp, AND .js files (including menu_*.js!)
-                if rel.lower().endswith((".html", ".htm", ".asp", ".js")) and "config.js" not in rel.lower():
-                    for nxt in _extract_links(r.url, r.text):
-                        if nxt not in seen and nxt not in queue and len(queue) < 160:
-                            queue.append(nxt)
+                for m in re.findall(r'["\']([A-Za-z0-9_./\-]+\.(?:asp|html?))["\']', r.text, re.I):
+                    clean = m.strip()
+                    if clean and clean not in menu_refs:
+                        menu_refs.append(clean)
             except Exception:
                 continue
-
-        all_raw_texts = [t for _, t in texts]
-
-        # 1) Find exact dataapi.xml endpoint URL & HTTP method (GET vs POST)
-        for txt in all_raw_texts:
-            m = re.search(r'["\']([^"\'\s<>]*dataapi\.xml)["\']', txt, re.I)
-            if m:
-                self._api_url = urllib.parse.urljoin(self._home_url, m.group(1))
-                break
-        for stxt in subpage_texts:
-            mm = re.search(r'type\s*:\s*["\'](GET|POST)["\']', stxt, re.I)
-            if mm:
-                self._api_method = mm.group(1).upper()
-                break
-
-        # 2) Refresh token if found inside subpages/JS
-        tok = self._extract_token(*all_raw_texts)
-        if tok:
-            self._token = tok
-
-        # 3) Dynamically discover exact wrapper function names in subpage.js
-        #    (e.g. __pull_leaf_by_srv(cb, err, node_id), __pull_leafs_by_srv(cb, err, list_id),
-        #     pull_leaf_val, pull_leafs_all, etc.)
-        leaf_fns = {"pull_leaf_val", "_pull_leaf_val_", "__pull_leaf_by_srv", "__pull_leaf_val"}
-        list_fns = {"pull_leafs_all", "_pull_leafs_all_", "__pull_leafs_by_srv", "__pull_leafs_all"}
-        subpage_sigs = []
-
-        for stxt in subpage_texts:
-            fn_matches = list(re.finditer(r'function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^)]*)\)\s*\{', stxt))
-            fn_bodies = []
-            for idx_fn, fm in enumerate(fn_matches):
-                fname = fm.group(1)
-                fargs = re.sub(r"\s+", " ", fm.group(2)).strip()
-                start = fm.end()
-                end = fn_matches[idx_fn + 1].start() if idx_fn + 1 < len(fn_matches) else min(len(stxt), start + 1200)
-                body = stxt[start:end]
-                fn_bodies.append((fname, fargs, body))
-                if any(k in fname.lower() for k in ("pull", "leaf", "tk", "req", "data")):
-                    subpage_sigs.append(f"{fname}({fargs})")
-                if "_pull_leaf_val_" in body:
-                    leaf_fns.add(fname)
-                if "_pull_leafs_all_" in body:
-                    list_fns.add(fname)
-            # Second pass: aliases calling the discovered wrapper functions
-            for fname, _fargs, body in fn_bodies:
-                if any(re.search(rf'\b{re.escape(lf)}\s*\(', body) for lf in list(leaf_fns)):
-                    leaf_fns.add(fname)
-                if any(re.search(rf'\b{re.escape(lf)}\s*\(', body) for lf in list(list_fns)):
-                    list_fns.add(fname)
-            m_req = re.search(r'function\s+__pull_req_data_by_srv[\s\S]{0,420}', stxt)
-            if m_req:
-                self._diag_info["subpage_req"] = re.sub(r"\s+", " ", m_req.group(0)).strip()[:340]
-
-        self._diag_info["subpage_fns"] = subpage_sigs[:18]
-
-        # 4) Extract every node_id (for _pull_leaf_val_) and list_id (for _pull_leafs_all_)
-        #    across all crawled HTML/JS pages, handling callbacks-first arg order
-        #    like fn(successcb, errcb, 'node_name') AND simple var bindings!
-        leaf_nodes = []
-        list_nodes = []
-        seen_leaf = set()
-        seen_list = set()
-
-        def _valid_token(p: str) -> bool:
-            if not p or len(p) < 2 or len(p) > 160:
-                return False
-            if any(ch in p for ch in ("(", ")", "{", "}", "<", ">", "=", " ", "\n", "\r", "\t", "?", "&")):
-                return False
-            low = p.lower()
-            if low.endswith((".js", ".css", ".htm", ".html", ".png", ".jpg", ".gif", ".svg", ".ico", ".xml")):
-                return False
-            if low in ("xml", "get", "post", "true", "false", "null", "undefined", "utf-8", "json", "text"):
-                return False
-            if low.startswith(("_pull_", "_push_", "_rm_", "_inc_", "http://", "https://", "/")):
-                return False
-            return True
-
-        def _add_leaf(raw):
-            for part in re.split(r"[,;+\s]+", (raw or "").strip()):
-                p = part.strip().strip("'\"`")
-                if _valid_token(p) and p not in seen_leaf:
-                    seen_leaf.add(p)
-                    leaf_nodes.append(p)
-
-        def _add_list(raw):
-            s = (raw or "").strip().strip("'\"`")
-            if not s:
-                return
-            # Preserve compound list strings as well as splitting individual list tokens
-            if _valid_token(s) and s not in seen_list:
-                seen_list.add(s)
-                list_nodes.append(s)
-            if "," in s:
-                for part in s.split(","):
-                    p = part.strip().strip("'\"`")
-                    if _valid_token(p) and p not in seen_list:
-                        seen_list.add(p)
-                        list_nodes.append(p)
-
-        def _extract_call_args(txt, fn_set, add_fn):
-            if not fn_set:
-                return
-            # Map simple local string/array variable definitions in this file
-            var_map = {}
-            for vm in re.finditer(r'(?:var|let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*["\']([^"\']{2,160})["\']', txt):
-                var_map[vm.group(1)] = vm.group(2)
-            for vm in re.finditer(r'(?:var|let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\[([^\]]{2,800})\]', txt):
-                items = re.findall(r'["\']([^"\']{2,120})["\']', vm.group(2))
-                if items:
-                    var_map[vm.group(1)] = ",".join(items)
-
-            pat = re.compile(
-                r'\b(?:' + "|".join(re.escape(f) for f in sorted(fn_set, key=len, reverse=True)) + r')\s*\(([^;]{1,500})\)',
-            )
-            for m in pat.finditer(txt):
-                argstr = m.group(1)
-                # Quoted string literals anywhere in the call arguments
-                for lit in re.findall(r'["\']([^"\']{2,160})["\']', argstr):
-                    add_fn(lit)
-                # Bare identifier arguments that match a local string/array var
-                for ident in re.findall(r'\b([A-Za-z_$][A-Za-z0-9_$]*)\b', argstr):
-                    if ident in var_map:
-                        add_fn(var_map[ident])
-
-        for rel, txt in texts:
-            if "subpage.js" in rel.lower():
-                continue
-            _extract_call_args(txt, leaf_fns, _add_leaf)
-            _extract_call_args(txt, list_fns, _add_list)
-            # Also catch any generic *pull*leaf* call we didn't see in subpage.js
-            for m in re.finditer(r'\b[A-Za-z0-9_$]*pull[A-Za-z0-9_$]*leafs?[A-Za-z0-9_$]*\s*\(([^;]{1,360})\)', txt, re.I):
-                fn_call = m.group(0).lower()
-                for lit in re.findall(r'["\']([^"\']{2,160})["\']', m.group(1)):
-                    if "leafs" in fn_call or "list" in fn_call:
-                        _add_list(lit)
-                    else:
-                        _add_leaf(lit)
-            # Direct query strings: _pull_leaf_val_&node=xxx or _pull_leafs_all_&list=xxx
-            for m in re.finditer(r'_pull_leaf_val_[^"\'`\s]*node=([A-Za-z0-9_.\-,;]+)', txt, re.I):
-                _add_leaf(m.group(1))
-            for m in re.finditer(r'_pull_leafs_all_[^"\'`\s]*list=([A-Za-z0-9_.\-,;]+)', txt, re.I):
-                _add_list(m.group(1))
-            # HTML data-node / leaf / xmlnode attributes
-            for m in re.finditer(r'\b(?:data-leaf|data-node|xmlnode|leaf)\s*=\s*["\']([A-Za-z0-9_.\-/]{3,120})["\']', txt, re.I):
-                _add_leaf(m.group(1))
-            # TR-069 style paths anywhere in JS
-            for m in re.finditer(r'["\']((?:InternetGatewayDevice|Device)\.[A-Za-z0-9_.\-]{3,140})["\']', txt):
-                _add_leaf(m.group(1))
-
-        # Keep only telemetry-relevant nodes when polling if a huge set is discovered
-        _KEEP_KW = (
-            "rsrp", "rsrq", "sinr", "snr", "rssi", "pci", "band", "cell",
-            "5g", "nr", "lte", "net", "signal", "wan", "ip", "mode", "plmn",
-            "oper", "model", "ver", "uptime", "sim", "status", "mobile", "sys",
-            "byte", "flow", "flux", "traffic", "usage", "rx", "tx", "dl", "ul",
-            "rate", "speed", "stat", "quota", "mon", "data",
-            "host", "client", "dhcp", "sta", "mac", "device", "lease", "assoc",
-            "user", "lan", "wifi", "wlan", "ssid", "connect", "online", "info",
-        )
-
-        def _prioritize(items):
-            hi_items = [x for x in items if any(k in x.lower() for k in _KEEP_KW)]
-            lo_items = [x for x in items if x not in hi_items]
-            return hi_items if hi_items else lo_items
-
-        status_n, usage_n, dev_n = [], [], []
-        all_disc = list(dict.fromkeys(list_nodes + leaf_nodes))
-        for n in all_disc:
-            low = n.lower()
-            if any(k in low for k in ("host", "client", "dhcp", "sta", "mac", "device", "lease", "assoc", "user_list", "lan_dev", "online")):
-                dev_n.append(n)
-            if any(k in low for k in ("byte", "flow", "flux", "traffic", "usage", "rx", "tx", "dl", "ul", "rate", "speed", "stat", "quota", "mon")):
-                usage_n.append(n)
-            if any(k in low for k in ("rsrp", "rsrq", "sinr", "rssi", "pci", "band", "cell", "5g", "nr", "lte", "net", "signal", "wan", "ip", "mode", "plmn", "oper", "model", "ver", "uptime", "sim", "mobile", "status", "info")):
-                status_n.append(n)
-
-        # Also harvest opaque PT10 hex leaf IDs (EE...) and list IDs (FF...) from
-        # every crawled .asp/.htm/.js page so usage, WAN IP, firmware, and connected
-        # device tables are discovered automatically alongside the known signal IDs.
-        extra_hex_leaves = []
-        extra_hex_lists = []
-        hex_hints = {}
-        asp_pages = [p for p in fetched_urls if p.lower().endswith(".asp")]
-
-        for rel, txt in texts:
-            if "subpage.js" in rel.lower():
-                continue
-            for m in _PT10_LEAF_HEX_RE.finditer(txt):
-                hid = m.group(1)
-                if hid not in PT10_SINGLE_IDS and hid not in extra_hex_leaves:
-                    extra_hex_leaves.append(hid)
-                if hid not in hex_hints:
-                    # Scope context to the SAME line so adjacent lines don't cross-contaminate hints
-                    lstart = txt.rfind("\n", 0, m.start()) + 1
-                    lend = txt.find("\n", m.end())
-                    if lend == -1:
-                        lend = len(txt)
-                    line_ctx = txt[max(lstart, m.start() - 80):min(lend, m.end() + 80)]
-                    words = re.findall(r"[A-Za-z][A-Za-z0-9_]{2,24}", line_ctx)
-                    keep = [w for w in words if w.lower() not in (
-                        "var", "let", "const", "function", "return", "null", "true", "false",
-                        "document", "getelementbyid", "innerhtml", "text", "val", "find",
-                        "node", "list", "cmd", "data", "xml", "str", "span", "div", "input",
-                    ) and not w.startswith(("EE", "FF"))]
-                    if keep:
-                        hex_hints[hid] = "/".join(dict.fromkeys(keep[:3]))
-            for m in _PT10_LIST_HEX_RE.finditer(txt):
-                fid = m.group(1)
-                if fid == PT10_CARRIER_LIST_ID or fid in PT10_CARRIER_TAGS:
-                    continue
-                # Only treat FF... as a list ID when passed to a list/pull_leafs call
-                ctx_before = txt[max(0, m.start() - 80):m.start()]
-                if re.search(r'(?:pull_leafs|list\s*=|_pull_leafs_all_)', ctx_before, re.I):
-                    if fid not in extra_hex_lists:
-                        extra_hex_lists.append(fid)
-
-        # Probe any newly discovered extra FF... lists ONCE to identify which hold
-        # connected devices (rows with MAC addresses) or usage counters.
-        device_hex_lists = []
-        extra_list_shapes = {}
-        for fid in extra_hex_lists[:20]:
-            xml = self._call_dataapi("_pull_leafs_all_", f"list={fid}")
-            if not xml:
-                continue
-            lv, rw = _parse_xml_leaves(xml)
-            has_mac = any(_norm_mac(v) for row in rw for v in row.values()) or any(_norm_mac(v) for v in lv.values())
-            if has_mac:
-                device_hex_lists.append(fid)
-                extra_list_shapes[fid] = f"devices({len(rw)} rows)"
-            elif rw or lv:
-                tags = sorted({k for row in rw for k in row.keys()} | set(lv.keys()))[:6]
-                extra_list_shapes[fid] = f"rows={len(rw)},tags={','.join(tags)}"
-
-        self._hex_hints = hex_hints
-        self._nodes = {
-            "status": status_n or list(_SEED_STATUS_NODES),
-            "usage": usage_n or list(_SEED_USAGE_NODES),
-            "devices": dev_n or list(_SEED_DEVICE_NODES),
-            "leaf_nodes": _prioritize(leaf_nodes)[:45],
-            "list_nodes": _prioritize(list_nodes)[:35],
-            "extra_hex_leaves": extra_hex_leaves[:60],
-            "extra_hex_lists": extra_hex_lists[:20],
-            "device_hex_lists": device_hex_lists,
-            "all": all_disc,
-        }
         self._diag_info["api_url"] = self._api_url.replace(self.base, "")
-        self._diag_info["api_method"] = self._api_method
-        self._diag_info["fetched_count"] = len(fetched_urls)
-        self._diag_info["asp_pages"] = asp_pages[:16]
-        self._diag_info["fetched_pages"] = fetched_urls[:20]
-        self._diag_info["leaf_count"] = len(leaf_nodes)
-        self._diag_info["list_count"] = len(list_nodes)
-        self._diag_info["extra_hex_lists"] = extra_list_shapes
-        self._diag_info["extra_hex_leaves_count"] = len(extra_hex_leaves)
-        self._diag_info["hex_hints"] = {k: hex_hints[k] for k in extra_hex_leaves[:18] if k in hex_hints}
-        self._discovered = True
+        self._diag_info["menu_js_ok"] = fetched_urls
+        self._diag_info["menu_asp_refs"] = menu_refs[:30]
 
     # ------------------------------------------------------------ DataAPI XML
     def _live_token(self) -> str:
@@ -1031,7 +711,7 @@ class PT10Router:
         return self._token or self._extract_token(self._home_html)
 
     def _call_dataapi(self, cmd: str, param_kv: str) -> str:
-        """Execute one dataapi.xml request using the freshest token cookie."""
+        """Execute one lightweight GET dataapi.xml request using the freshest token cookie."""
         tok = self._live_token()
         payload = f"cmd={cmd}&{param_kv}"
         if tok:
@@ -1040,36 +720,21 @@ class PT10Router:
             "Referer": self.base + "/index.htm",
             "X-Requested-With": "XMLHttpRequest",
             "Accept": "application/xml, text/xml, */*; q=0.01",
+            "Connection": "close",
         }
-
-        def _try_get():
-            r = self._sess.get(f"{self._api_url}?{payload}", headers=headers, timeout=self.timeout)
+        try:
+            r = self._sess.get(
+                f"{self._api_url}?{payload}",
+                headers=headers,
+                timeout=min(float(self.timeout), 5.0),
+            )
             if r.ok and r.text and not self._looks_logged_out(r.text) and "<" in r.text:
+                self._diag_info.pop("last_error", None)
                 return r.text
-            return ""
-
-        def _try_post():
-            ph = dict(headers)
-            ph["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
-            r = self._sess.post(self._api_url, data=payload, headers=ph, timeout=self.timeout)
-            if r.ok and r.text and not self._looks_logged_out(r.text) and "<" in r.text:
-                return r.text
-            return ""
-
-        order = (_try_post, _try_get) if self._api_method == "POST" else (_try_get, _try_post)
-        first_xml = ""
-        for fn in order:
-            try:
-                xml = fn()
-                if xml:
-                    if not first_xml:
-                        first_xml = xml
-                    lv, rw = _parse_xml_leaves(xml)
-                    if lv or rw:
-                        return xml
-            except Exception:
-                continue
-        return first_xml
+            self._diag_info["last_error"] = f"HTTP {r.status_code}: {re.sub(r'\\s+', ' ', r.text or '')[:120]}"
+        except Exception as exc:
+            self._diag_info["last_error"] = str(exc)[:140]
+        return ""
 
     def _pull_pt10_known(self):
         """Query the confirmed live MTN PT10 hex IDs (signal, 5G/LTE carriers, mode).
@@ -1480,13 +1145,9 @@ class PT10Router:
 
     def snapshot_all(self):
         self._ensure()
-        if not self._discovered:
-            try:
-                self.discover()
-            except Exception:
-                pass
 
-        # 1) Direct query of confirmed live MTN PT10 hex IDs (signal, 5G/LTE carriers, mode)
+        # 1) IMMEDIATELY query the confirmed live MTN PT10 hex IDs (2 fast GET requests,
+        #    < 250ms total). Never block first telemetry behind any page crawling.
         known_leaves, carrier_rows, first_xml = self._pull_pt10_known()
         if not known_leaves and not carrier_rows:
             # Session or token cookie may have expired — re-login once and retry
@@ -1494,25 +1155,16 @@ class PT10Router:
             self._ensure()
             known_leaves, carrier_rows, first_xml = self._pull_pt10_known()
 
+        # 2) Run passive static menu*.js inspection ONCE after first poll succeeds
+        #    (never fetches .asp pages, never spams GoAhead).
+        if not self._discovered:
+            try:
+                self.discover()
+            except Exception:
+                pass
+
         leaves = dict(known_leaves)
         rows = []
-
-        # 2) Pull any extra discovered PT10 hex device lists & hinted EE... leaves
-        extra_leaves, extra_rows = self._pull_extra_hex()
-        for k, v in extra_leaves.items():
-            leaves.setdefault(k, v)
-        rows.extend(extra_rows)
-
-        # 3) Also pull any standard named nodes discovered on non-hex firmware variants
-        leaf_nodes = [n for n in (self._nodes.get("leaf_nodes") or []) if not _PT10_LEAF_HEX_RE.fullmatch(n)]
-        list_nodes = [n for n in (self._nodes.get("list_nodes") or []) if not _PT10_LIST_HEX_RE.fullmatch(n)]
-        if leaf_nodes or list_nodes:
-            lv2, rw2, xml2 = self._pull_nodes(leaf_nodes, list_nodes, fallback_nodes=None)
-            for k, v in lv2.items():
-                leaves.setdefault(k, v)
-            rows.extend(rw2)
-            if not first_xml and xml2:
-                first_xml = xml2
 
         self._diag_info["pt10_signal"] = {
             k: known_leaves[k]

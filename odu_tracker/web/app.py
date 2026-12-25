@@ -210,7 +210,7 @@ def create_app(cfg: Config, poller: Poller):
             return jsonify({"ok": False, "error": "invalid router IP"}), 400
         base = f"http://{ip}"
         sess = _req.Session()
-        sess.headers.update({"User-Agent": "ODU-Tracker-Diag/1.0"})
+        sess.headers.update({"User-Agent": "ODU-Tracker-Diag/1.0", "Connection": "close"})
 
         info = {
             "ip": ip,
@@ -341,15 +341,17 @@ def create_app(cfg: Config, poller: Poller):
                     }
             except Exception:
                 pass
-            if getattr(getattr(poller, "router", None), "diag_summary", None):
-                try:
-                    info["driver_diag"] = poller.router.diag_summary()
-                except Exception:
-                    pass
             if not info["xml_calls"] and not info["endpoints"]:
                 info["root_preview"] = _re.sub(r"\s+", " ", html).strip()[:700]
         except Exception as exc:
             info["error"] = str(exc)[:180]
+
+        # Always attach live driver diagnostics even if GET / timed out or failed
+        if getattr(getattr(poller, "router", None), "diag_summary", None):
+            try:
+                info["driver_diag"] = poller.router.diag_summary()
+            except Exception:
+                pass
 
         lines = [
             f"ODU Tracker Router Diagnostic (v{info['version']})",
