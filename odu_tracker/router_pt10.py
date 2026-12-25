@@ -611,11 +611,11 @@ class PT10Router:
             self._diag_info["home_url"] = self._home_url.replace(self.base, "")
             self._diag_info["has_pubkey"] = bool(pubkey)
             self._diag_info["cookies"] = sorted(self._sess.cookies.keys())
-            if not self._discovered:
-                try:
-                    self.discover()
-                except Exception:
-                    pass
+            self._diag_info["index_preview"] = re.sub(r"\s+", " ", body).strip()[:320]
+            # NOTE: do NOT run self.discover() synchronously here!
+            # Crawling subpages takes several seconds and can trigger Android's
+            # 20s /api/login fetch timeout. snapshot_all() runs discover() on
+            # the background poller thread immediately after login returns.
 
     def logout(self):
         with self._lock:
@@ -635,12 +635,19 @@ class PT10Router:
         texts = [self._home_html]
         seen = {self._home_url}
         queue = []
+        fetched_urls = []
 
         def _extract_links(base_url, text):
             links = []
+            # When parsing JS inside /pub/js/, relative .htm pages usually live
+            # relative to /index.htm or /pub/, NOT /pub/js/.
+            bases = [base_url]
+            if "/js/" in base_url:
+                bases = [self._home_url, self.base + "/pub/", base_url]
             for pat in (
                 r'<script[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
-                r'<iframe[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
+                r'<i?frame[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
+                r'<a[^>]+href\s*=\s*["\']?([^"\'\s>#]+\.html?)',
                 r'["\']([^"\'\s<>]+\.(?:html?|js))["\']',
             ):
                 for raw in re.findall(pat, text or "", re.I):
@@ -648,33 +655,54 @@ class PT10Router:
                     if any(sk in low for sk in ("jquery", "bootstrap", "echarts", "chart", "jsencrypt", "css", "http://", "https://")):
                         if self.ip not in low:
                             continue
-                    u = urllib.parse.urljoin(base_url, raw.strip())
-                    if self.ip in u and u not in seen:
-                        links.append(u)
+                    raw_clean = raw.strip()
+                    for b in (bases if raw_clean.lower().endswith((".htm", ".html")) and not raw_clean.startswith("/") else [base_url]):
+                        u = urllib.parse.urljoin(b, raw_clean)
+                        if self.ip in u and u not in seen and u not in links:
+                            links.append(u)
             return links
 
         # Always inspect subpage.js and config.js first
-        for seed in ("/pub/js/subpage.js", "/pub/js/config.js", "/js/subpage.js", "/js/config.js"):
+        for seed in (
+            "/pub/js/subpage.js", "/pub/js/config.js",
+            "/js/subpage.js", "/js/config.js",
+        ):
             u = self.base + seed
             if u not in seen:
                 queue.append(u)
         queue.extend(_extract_links(self._home_url, self._home_html))
+        for cand in (
+            "/home.htm", "/overview.htm", "/status.htm", "/info.htm",
+            "/pub/home.htm", "/pub/overview.htm", "/pub/status.htm",
+            "/pub/device.htm", "/pub/network.htm", "/pub/dhcp.htm", "/pub/wlan.htm",
+        ):
+            u = self.base + cand
+            if u not in seen and u not in queue:
+                queue.append(u)
 
         fetched = 0
-        while queue and fetched < 24:
+        while queue and fetched < 26:
             u = queue.pop(0)
             if u in seen:
                 continue
             seen.add(u)
             try:
-                r = self._get(u, referer=self._home_url, timeout=3.5)
+                r = self._get(u, referer=self._home_url, timeout=2.5)
                 if not r.ok or not r.text or self._looks_logged_out(r.text):
                     continue
                 fetched += 1
+                rel = r.url.replace(self.base, "")
+                fetched_urls.append(rel)
                 texts.append(r.text)
-                if u.endswith((".html", ".htm")) or "config.js" in u.lower():
+                if "config.js" in rel.lower():
+                    self._diag_info["config_preview"] = re.sub(r"\s+", " ", r.text).strip()[:320]
+                if "subpage.js" in rel.lower():
+                    m_sp = re.search(r"(?:function\s+pull_leaf|pull_leafs_all|function\s+gettk)[\s\S]{0,360}", r.text, re.I)
+                    if m_sp:
+                        self._diag_info["subpage_pull"] = re.sub(r"\s+", " ", m_sp.group(0)).strip()[:340]
+                if rel.lower().endswith((".html", ".htm")) or "config.js" in rel.lower():
                     for nxt in _extract_links(r.url, r.text):
-                        if nxt not in seen and len(queue) < 40:
+                        if nxt not in seen and len(queue) < 48:
                             queue.append(nxt)
             except Exception:
                 continue
@@ -692,6 +720,7 @@ class PT10Router:
             self._token = tok
 
         # 3) Extract every node argument passed to pull_leaf_val / pull_leafs_all
+        #    as well as HTML leaf/node attributes and TR-069 style paths.
         discovered_nodes = []
         seen_nodes = set()
 
@@ -700,7 +729,9 @@ class PT10Router:
                 p = part.strip().strip("'\"`")
                 if not p or len(p) < 2 or len(p) > 140:
                     continue
-                if any(ch in p for ch in ("(", ")", "{", "}", "<", ">", "=")):
+                if any(ch in p for ch in ("(", ")", "{", "}", "<", ">", "=", " ")):
+                    continue
+                if p.lower().endswith((".js", ".css", ".htm", ".html", ".png", ".jpg", ".svg")):
                     continue
                 if p not in seen_nodes:
                     seen_nodes.add(p)
@@ -723,6 +754,12 @@ class PT10Router:
             # Direct query strings: node=xxx or list=xxx
             for m in re.finditer(
                 r'(?:_pull_leaf_val_&_?node=|_pull_leafs_all_&list=)([A-Za-z0-9_.\-,;]+)',
+                txt, re.I,
+            ):
+                _add_node(m.group(1))
+            # HTML data-node / leaf / xmlnode attributes
+            for m in re.finditer(
+                r'\b(?:data-leaf|data-node|xmlnode|leaf)\s*=\s*["\']([A-Za-z0-9_.\-/]{3,120})["\']',
                 txt, re.I,
             ):
                 _add_node(m.group(1))
@@ -751,6 +788,7 @@ class PT10Router:
             "all": discovered_nodes,
         }
         self._diag_info["api_url"] = self._api_url.replace(self.base, "")
+        self._diag_info["fetched_pages"] = fetched_urls[:14]
         self._diag_info["discovered_count"] = len(discovered_nodes)
         self._diag_info["sample_nodes"] = discovered_nodes[:25]
         self._discovered = True
@@ -981,6 +1019,11 @@ class PT10Router:
 
     def snapshot_all(self):
         self._ensure()
+        if not self._discovered:
+            try:
+                self.discover()
+            except Exception:
+                pass
         nodes = []
         seen = set()
         for bucket in ("status", "usage", "devices"):
@@ -994,6 +1037,14 @@ class PT10Router:
             self.logged_in = False
             self._ensure()
             leaves, rows = self._pull_nodes(nodes)
+        if not leaves and not rows:
+            # Record one raw probe snippet for diagnostics if all batches returned empty
+            try:
+                sample = self._call_dataapi("_pull_leaf_val_", "node=InternetGatewayDevice.DeviceInfo.ModelName")
+                if sample:
+                    self._diag_info["sample_xml"] = re.sub(r"\s+", " ", sample).strip()[:260]
+            except Exception:
+                pass
 
         self._diag_info["last_leaf_keys"] = sorted(leaves.keys())[:30]
         devices = self._extract_devices(leaves, rows)

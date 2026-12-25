@@ -175,7 +175,7 @@ def create_app(cfg: Config, poller: Poller):
         cfg.set("setup_done", True)
         if getattr(probe, "kind", "") and probe.kind != (cfg.get("router_kind") or ""):
             cfg.set("router_kind", probe.kind)   # remember ZLT vs ZTE
-        poller.update_router_creds(password=pw)
+        poller.update_router_creds(password=pw, router=probe)
         poller.start()
         session["auth"] = True
         session.permanent = remember          # persistent cookie => no re-login
@@ -368,7 +368,7 @@ def create_app(cfg: Config, poller: Poller):
             )
         if info.get("driver_diag"):
             dd = info["driver_diag"]
-            lines.append("Driver diag: " + str(dd)[:450])
+            lines.append("Driver diag: " + str(dd)[:1500])
         if info["xml_calls"]:
             lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
         if info["endpoints"]:

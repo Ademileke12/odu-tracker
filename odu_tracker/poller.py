@@ -138,12 +138,13 @@ class Poller:
     # ------------------------------------------------------------- controls
     def start(self):
         if self._thread is None:
-            self.router = open_router(
-                ip=self.cfg.get("router_ip"),
-                username=self.cfg.get("router_username") or "admin",
-                password=self.cfg.password,
-                kind=self.cfg.get("router_kind") or "",
-            )
+            if self.router is None:
+                self.router = open_router(
+                    ip=self.cfg.get("router_ip"),
+                    username=self.cfg.get("router_username") or "admin",
+                    password=self.cfg.password,
+                    kind=self.cfg.get("router_kind") or "",
+                )
             self._thread = threading.Thread(target=self._run, name="odu-poller", daemon=True)
             self._thread.start()
 
@@ -158,11 +159,14 @@ class Poller:
             "last_slow": self._slow_ts,
         }
 
-    def update_router_creds(self, ip=None, password=None):
+    def update_router_creds(self, ip=None, password=None, router=None):
         if ip:
             self.cfg.set("router_ip", ip)
         if password:
             self.cfg.password = password
+        if router is not None:
+            self.router = router
+            return
         self.router = open_router(
             ip=self.cfg.get("router_ip"),
             username=self.cfg.get("router_username") or "admin",

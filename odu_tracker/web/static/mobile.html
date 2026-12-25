@@ -553,6 +553,7 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
       <div class="mini"><span>WAN IP</span><b id="mWan">…</b></div>
       <div class="mini"><span>Engine version</span><b id="mVer">…</b></div>
       <button class="btn ghost" id="btnReport" style="margin-top:12px">MONTHLY REPORT CARD</button>
+      <button class="btn ghost" id="btnDiagMore" style="margin-top:10px">SEND ROUTER DIAGNOSTICS</button>
       <a class="btn ghost" href="https://wa.me/2348118994701" target="_blank" rel="noopener" style="margin-top:10px;text-decoration:none">CONTACT US · +234 811 899 4701</a>
       <button class="btn ghost" id="logoutBtn" style="margin-top:10px">LOG OUT</button>
       <button class="btn warn" id="resetBtn" style="margin-top:8px">RESET ALL USAGE</button>
@@ -987,6 +988,26 @@ $('#diagCopy')?.addEventListener('click', () => {
   const ta = document.createElement('textarea');
   ta.value = _diagReport; document.body.appendChild(ta); ta.select();
   document.execCommand('copy'); ta.remove(); toast('router report copied');
+});
+$('#btnDiagMore')?.addEventListener('click', async () => {
+  const btn = $('#btnDiagMore');
+  btn.disabled = true;
+  btn.textContent = 'SCANNING ROUTER…';
+  try {
+    const r = await fetch('/api/router/diagnose', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    const d = await r.json();
+    const rep = d.report || '';
+    if (rep && navigator.clipboard) { try { await navigator.clipboard.writeText(rep); } catch {} }
+    toast('router diagnostics copied, opening WhatsApp');
+    if (d.whatsapp_url) window.open(d.whatsapp_url, '_blank', 'noopener');
+  } catch {
+    toast('diagnostic scan failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'SEND ROUTER DIAGNOSTICS';
+  }
 });
 
 $('#loginBtn').addEventListener('click', doLogin);
