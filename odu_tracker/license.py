@@ -219,37 +219,31 @@ def update_gate(cfg) -> dict:
     }
 
 
-def _ssl_ctx():
-    import ssl
-    try:
-        import certifi
-        ca = certifi.where()
-        if ca and os.path.isfile(ca):
-            return ssl.create_default_context(cafile=ca)
-    except Exception:
-        pass
-    return ssl.create_default_context()
-
-
 def refresh_switch(cfg, url=None, timeout=8.0):
     """Fetch the remote policy. Returns True when the applied policy
     CHANGED, False when unchanged, None when unreachable (last known
     policy stays in effect - sticky)."""
+    from odu_tracker.https_client import fetch_json
     urls = [url] if url else ([cfg.get("license_switch_url")] if cfg.get("license_switch_url") else list(SWITCH_URLS))
     data = None
-    ctx = _ssl_ctx()
     ts_bust = int(time.time())
     for u in urls:
         if not u:
             continue
         try:
-            sep = "&" if "?" in u else "?"
-            req = urllib.request.Request(
-                f"{u}{sep}t={ts_bust}",
+            if u.startswith(("http://", "https://")):
+                sep = "&" if "?" in u else "?"
+                target = f"{u}{sep}t={ts_bust}"
+            else:
+                target = u
+            data = fetch_json(
+                target,
+                method="GET",
                 headers={"User-Agent": "odu-tracker/" + _version(),
-                         "Cache-Control": "no-cache"})
-            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-                data = json.loads(r.read().decode("utf-8"))
+                         "Cache-Control": "no-cache"},
+                timeout=timeout,
+                retries=0,
+            )
             if isinstance(data, dict):
                 break
         except Exception:

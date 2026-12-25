@@ -138,7 +138,7 @@ def create_app(cfg: Config, poller: Poller):
         tcp_ok, _sup, _k, active_ip = _odu_probe(timeout=1.5, scan=True)
         if not tcp_ok:
             return jsonify({
-                "error": f"Cannot reach router at {active_ip} — make sure you are connected to your ODU Wi-Fi.",
+                "error": f"Cannot reach router at {active_ip}, make sure you are connected to your ODU Wi-Fi.",
             }), 503
 
         probe = _open()
@@ -165,7 +165,7 @@ def create_app(cfg: Config, poller: Poller):
                 msg = str(exc)
                 if "Non-JSON response" in msg or "did not provide a login token" in msg:
                     return jsonify({
-                        "error": "This router model isn't supported yet — tap 'Send Router Info' below so we can add support.",
+                        "error": "This router model isn't supported yet. Tap 'Send Router Info' below so we can add support.",
                         "raw_error": msg[:160],
                         "unsupported_router": True,
                     }), 401
@@ -385,6 +385,33 @@ def create_app(cfg: Config, poller: Poller):
             "report": report,
             "whatsapp_url": wa_url,
         })
+
+    @app.post("/api/open-external")
+    def open_external_url():
+        """Open an allowlisted external URL in the phone's native app (WhatsApp /
+        browser) via Android Intent so Android WebView does not trap or fail on
+        wa.me / download links."""
+        url = str((request.get_json(silent=True) or {}).get("url") or "").strip()
+        allowed = (
+            "https://wa.me/",
+            "https://odu-tracker-site.vercel.app/",
+            "https://github.com/Ademileke12/odu-tracker/",
+        )
+        if not any(url.startswith(p) for p in allowed):
+            return jsonify({"ok": False, "opened": False, "error": "url not allowed"}), 400
+        if on_android():
+            try:
+                from jnius import autoclass
+                Intent = autoclass("android.content.Intent")
+                Uri = autoclass("android.net.Uri")
+                Activity = autoclass("org.kivy.android.PythonActivity").mActivity
+                intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Activity.startActivity(intent)
+                return jsonify({"ok": True, "opened": True})
+            except Exception as exc:
+                return jsonify({"ok": False, "opened": False, "error": str(exc)[:120]})
+        return jsonify({"ok": True, "opened": False})
 
     # ------------------------------------------------ ODU presence probe
     def _feat(name) -> bool:
@@ -1953,7 +1980,7 @@ def create_app(cfg: Config, poller: Poller):
 
     @app.get("/api/update/latest")
     def pc_update_check():
-        import requests as _req
+        from odu_tracker.https_client import fetch_json
         cur = __import__("odu_tracker").__version__
         asset_name, can_in_app = _platform_asset()
         dl_url = _RELEASE_DL_BASE + asset_name
@@ -1962,20 +1989,20 @@ def create_app(cfg: Config, poller: Poller):
         notes = ""
         err = ""
         try:
-            r = _req.get(_RELEASE_API, timeout=6,
-                         headers={"Accept": "application/vnd.github+json",
-                                  "User-Agent": f"ODU-Tracker/{cur}"})
-            if r.ok:
-                data = r.json() or {}
-                latest = str(data.get("tag_name") or cur).lstrip("vV")
-                notes = str(data.get("body") or "")[:400]
-                for a in data.get("assets") or []:
-                    if a.get("name") == asset_name:
-                        dl_url = a.get("browser_download_url") or dl_url
-                        size_bytes = int(a.get("size") or 0)
-                        break
-            else:
-                err = f"GitHub returned HTTP {r.status_code}"
+            data = fetch_json(
+                _RELEASE_API,
+                headers={"Accept": "application/vnd.github+json",
+                         "User-Agent": f"ODU-Tracker/{cur}"},
+                timeout=8.0,
+                retries=0,
+            ) or {}
+            latest = str(data.get("tag_name") or cur).lstrip("vV")
+            notes = str(data.get("body") or "")[:400]
+            for a in data.get("assets") or []:
+                if a.get("name") == asset_name:
+                    dl_url = a.get("browser_download_url") or dl_url
+                    size_bytes = int(a.get("size") or 0)
+                    break
         except Exception as exc:
             err = str(exc)[:140]
         avail = _ver_tuple(latest) > _ver_tuple(cur)

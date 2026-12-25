@@ -201,6 +201,22 @@ main{padding:18px 16px calc(90px + var(--sab))}
   box-shadow:0 10px 28px rgba(15,23,42,.24);opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 
+/* ---------- modal (Android WebView has no window.prompt) ---------- */
+#renameModal{display:none;position:fixed;inset:0;z-index:35;
+  background:rgba(15,23,42,.55);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;padding:20px}
+#renameModal.show{display:flex}
+#renameModal .mbox{width:100%;max-width:340px;background:var(--panel);
+  border:1px solid var(--hair);border-radius:16px;padding:18px;
+  box-shadow:0 16px 40px rgba(15,23,42,.28)}
+#renameModal h3{font-size:16px;font-weight:800;margin-bottom:6px}
+#renameModal p{font-size:12px;color:var(--mut);margin-bottom:12px}
+#renameModal input{width:100%;padding:12px;border-radius:11px;
+  border:1.5px solid var(--hair);background:var(--panel2);color:var(--ink);
+  font-size:15px;outline:none;margin-bottom:12px}
+#renameModal input:focus{border-color:var(--acc)}
+#renameModal .macts{display:flex;gap:8px}
+
 /* ---------- bottom nav ---------- */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;
   background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
@@ -577,6 +593,18 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
     <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h13"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="19" cy="17" r="2"/></svg>More</button>
 </nav>
 
+<div id="renameModal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+  <div class="mbox">
+    <h3 id="renameTitle">Rename device</h3>
+    <p id="renameSub">Leave blank to clear the custom nickname.</p>
+    <input id="renameInput" type="text" maxlength="48" placeholder="e.g. Living room TV" autocomplete="off">
+    <div class="macts">
+      <button class="btn ghost sm" id="renameCancel" type="button" style="flex:1">CANCEL</button>
+      <button class="btn sm" id="renameSave" type="button" style="flex:1">SAVE</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="/static/report.js"></script>
@@ -585,6 +613,34 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const RING = 2 * Math.PI * 88;
+const S = { feat: { zlt: true, vouchers: true, portal: true } };
+
+/* Open external links (WhatsApp / download site) in the phone's real app on
+   Android WebView instead of trapping them inside the local WebView. */
+async function openExternal(url) {
+  if (!url) return;
+  try {
+    const r = await fetch('/api/open-external', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    if (r.ok) {
+      const d = await r.json().catch(() => ({}));
+      if (d && d.opened) return;
+    }
+  } catch { /* fallback to browser window */ }
+  window.open(url, '_blank', 'noopener');
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (!a) return;
+  const href = a.getAttribute('href') || '';
+  if (/^https:\/\/(wa\.me\/|odu-tracker-site\.vercel\.app\/|github\.com\/Ademileke12\/odu-tracker\/)/i.test(href)) {
+    e.preventDefault();
+    openExternal(href);
+  }
+});
 
 /* ------------------------------------------------------- helpers */
 async function api(path, opts) {
@@ -976,7 +1032,7 @@ $('#diagBtn')?.addEventListener('click', async () => {
       ? `Scan complete (${scs} script(s), ${eps} API path(s) found). Tap below to send to support so we can add your router.`
       : ('Could not reach router: ' + ((d.info && d.info.error) || d.error || 'check Wi-Fi'));
   } catch {
-    st.textContent = 'Scan failed — make sure you are connected to the router Wi-Fi.';
+    st.textContent = 'Scan failed, make sure you are connected to the router Wi-Fi.';
   } finally {
     btn.disabled = false;
     btn.textContent = 'ROUTER NOT SUPPORTED? SEND ROUTER INFO';
@@ -1001,7 +1057,7 @@ $('#btnDiagMore')?.addEventListener('click', async () => {
     const rep = d.report || '';
     if (rep && navigator.clipboard) { try { await navigator.clipboard.writeText(rep); } catch {} }
     toast('router diagnostics copied, opening WhatsApp');
-    if (d.whatsapp_url) window.open(d.whatsapp_url, '_blank', 'noopener');
+    if (d.whatsapp_url) openExternal(d.whatsapp_url);
   } catch {
     toast('diagnostic scan failed');
   } finally {
@@ -1024,16 +1080,29 @@ async function doLogin() {
   btn.innerHTML = '<span class="spin"></span>';
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const to = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+  let r, body = {};
   try {
-    const r = await fetch('/api/login', {
+    r = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: pw, remember: true }),
       signal: ctrl ? ctrl.signal : undefined,
     });
     if (to) clearTimeout(to);
-    let body = {};
     try { body = await r.json(); } catch { /* ignore */ }
+  } catch (e) {
+    if (to) clearTimeout(to);
+    if (e && e.name === 'AbortError') {
+      $('#loginErr').textContent = 'router took too long to respond, make sure you are connected to your ODU Wi-Fi and retry';
+    } else {
+      $('#loginErr').textContent = 'could not reach local engine, close and reopen the app, or check ODU Wi-Fi';
+    }
+    loginBusy = false;
+    btn.disabled = false;
+    btn.textContent = 'SIGN IN';
+    return;
+  }
+  try {
     if (!r.ok) {
       $('#loginErr').textContent = (body && body.error) || (r.status === 401 ? 'wrong password' : 'login failed (HTTP ' + r.status + ')');
       return;
@@ -1045,12 +1114,7 @@ async function doLogin() {
     hideLogin();
     startDashboard();
   } catch (e) {
-    if (to) clearTimeout(to);
-    if (e && e.name === 'AbortError') {
-      $('#loginErr').textContent = 'router took too long to respond — make sure you are connected to your ODU Wi-Fi and retry';
-    } else {
-      $('#loginErr').textContent = 'could not reach local engine — close and reopen the app, or check ODU Wi-Fi';
-    }
+    $('#loginErr').textContent = 'login UI error: ' + ((e && e.message) || String(e));
   } finally {
     loginBusy = false;
     btn.disabled = false;
@@ -1066,7 +1130,7 @@ async function refresh() {
   try {
     const [st, rates] = await Promise.all([api('/api/status'), api('/api/rates')]);
     renderHome(st, rates);
-    renderMore(st);
+    if ($('#v-more').classList.contains('show')) renderMore(st);
     loadUsage();
     const conn = $('#conn');
     if (st.poll && st.poll.running) {
@@ -1108,6 +1172,12 @@ function renderHome(st, rates) {
   $('#fw').textContent = (w.fw || '').split(',').slice(-1)[0] || '…';
   const b = st.battery || {};
   $('#batt').textContent = b.percent != null ? b.percent + '%' : (b.state ? b.state : 'headless');
+  if (st.budget) {
+    const bg = st.budget;
+    if ($('#mbPace')) $('#mbPace').textContent = (bg.daily_avg_gb || 0).toFixed(1) + ' GB/day';
+    if ($('#mbProj')) $('#mbProj').textContent = (bg.projected_gb || 0).toFixed(1) + ' GB';
+    if ($('#mbLeft')) $('#mbLeft').textContent = bg.days_left_pace != null ? (bg.days_left_pace + ' days') : 'n/a';
+  }
 }
 
 /* ------------------------------------------------------- usage ranges
@@ -1263,15 +1333,7 @@ $('#devList')?.addEventListener('click', async (e) => {
   const act = actBtn.dataset.act;
   if (act === 'rename') {
     const dev = lastDevices.find((x) => x.mac === mac) || {};
-    const nn = window.prompt('Device nickname (leave blank to clear):', dev.nickname || dev.last_hostname || '');
-    if (nn === null) return;
-    try {
-      await api('/api/devices/' + mac + '/profile',
-        { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nickname: nn.trim(), category: dev.category || '' }) });
-      toast('nickname saved');
-      refreshDevices();
-    } catch { toast('failed'); }
+    openRenameModal(mac, dev);
   } else if (act === 'remove') {
     armed(actBtn, 'TAP AGAIN', async () => {
       const dev = lastDevices.find((x) => x.mac === mac);
@@ -1309,6 +1371,40 @@ $('#devList')?.addEventListener('click', async (e) => {
       } catch { toast('failed'); }
     });
   }
+});
+
+let _renameTarget = null;
+function openRenameModal(mac, dev) {
+  _renameTarget = { mac, category: (dev && dev.category) || '' };
+  $('#renameTitle').textContent = 'Rename ' + ((dev && (dev.nickname || dev.last_hostname)) || mac);
+  $('#renameInput').value = (dev && (dev.nickname || dev.last_hostname)) || '';
+  $('#renameModal').classList.add('show');
+  setTimeout(() => $('#renameInput').focus(), 40);
+}
+function closeRenameModal() {
+  _renameTarget = null;
+  $('#renameModal').classList.remove('show');
+}
+$('#renameCancel')?.addEventListener('click', closeRenameModal);
+$('#renameModal')?.addEventListener('click', (e) => {
+  if (e.target === $('#renameModal')) closeRenameModal();
+});
+$('#renameSave')?.addEventListener('click', async () => {
+  if (!_renameTarget) return;
+  const { mac, category } = _renameTarget;
+  const nn = $('#renameInput').value.trim();
+  closeRenameModal();
+  try {
+    await api('/api/devices/' + mac + '/profile',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nn, category }) });
+    toast(nn ? 'nickname saved' : 'nickname cleared');
+    refreshDevices();
+  } catch { toast('failed'); }
+});
+$('#renameInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('#renameSave').click();
+  if (e.key === 'Escape') closeRenameModal();
 });
 
 /* ------------------------------------------------------- alerts */

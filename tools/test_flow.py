@@ -422,11 +422,11 @@ def test_web_api():
     assert j["count"] == 2, j["count"]
     kal = [x for x in j["devices"] if x["last_hostname"] == "USB-kali"][0]
     assert kal["risklevel"] == "high"
-    # block/unblock flow (stores only; router part may fail harmlessly)
-    with mock.patch("odu_tracker.web.app.OduRouter.cmd",
-                    return_value={"message": "", "data": {"datas": []}}):
-        r = c.post("/api/devices/AA:BB:CC:11:22:33/block", json={"blocked": True})
-        assert r.get_json()["db"] is True, r.get_json()
+    # device hide/restore flow (block option was removed in v2.0.0)
+    r = c.delete("/api/devices/AA:BB:CC:11:22:33", json={"extra_macs": []})
+    assert r.status_code == 200 and r.get_json()["ok"] is True, r.get_json()
+    r = c.post("/api/devices/restore")
+    assert r.status_code == 200 and r.get_json()["ok"] is True, r.get_json()
     r = c.get("/api/usage?hours=2")
     assert "series" in r.get_json()
     r = c.get("/api/usage?since=install")          # empty table: no 500
@@ -1509,7 +1509,41 @@ def test_airtel_dialect():
           "                            fingerprint + meta merge)")
 
 
+def test_https_client_and_versions():
+    """Shared strictly-verified HTTPS client + version sync across platforms."""
+    import re, ssl, urllib.error
+    from odu_tracker import __version__, https_client
+
+    ca = https_client.find_ca_bundle()
+    assert ca and os.path.isfile(ca), f"no CA bundle found: {ca!r}"
+    ctx = https_client.make_ssl_context(strict=True)
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname is True
+    ctx_relaxed = https_client.make_ssl_context(strict=False)
+    assert ctx_relaxed.verify_mode == ssl.CERT_REQUIRED and ctx_relaxed.check_hostname is True
+
+    # Simulate Android SSL error -> falls back to native HttpsURLConnection
+    with mock.patch("odu_tracker.https_client.on_android", return_value=True), \
+         mock.patch("urllib.request.urlopen",
+                    side_effect=urllib.error.URLError(ssl.SSLError("CERTIFICATE_VERIFY_FAILED"))), \
+         mock.patch("odu_tracker.https_client._android_https_request",
+                    return_value=b'{"ok":true}') as native_mock:
+        res = https_client.fetch_json("https://odu-tracker-site.vercel.app/api/verify?reference=OT123",
+                                      retries=0)
+        assert res == {"ok": True}, res
+        assert native_mock.called
+
+    # Ensure buildozer.spec & electron package.json stay synced with __version__
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = open(os.path.join(root, "android_app", "buildozer.spec"), encoding="utf-8").read()
+    m = re.search(r"^version\s*=\s*(\S+)", spec, re.M)
+    assert m and m.group(1) == __version__, f"buildozer.spec {m and m.group(1)} != {__version__}"
+    pkg = json.load(open(os.path.join(root, "packaging", "electron", "package.json"), encoding="utf-8"))
+    assert pkg["version"] == __version__, f"package.json {pkg['version']} != {__version__}"
+    print("https + versions    ok  (CA bundle, strict TLS, Android native fallback, version sync)")
+
+
 if __name__ == "__main__":
+    test_https_client_and_versions()
     test_extract_devices()
     test_parse_usage()
     test_risk()

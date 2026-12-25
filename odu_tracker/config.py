@@ -72,15 +72,31 @@ def _install_trust_store() -> None:
     """
     if not on_android():
         return
-    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+    # Respect an explicit SSL_CERT_FILE chosen by the platform/tests.
+    # Do NOT bail out just because SSL_CERT_DIR is set (Android 14+ leaves
+    # /system/etc/security/cacerts empty or incompatible with OpenSSL 3.x).
+    if os.environ.get("SSL_CERT_FILE"):
         return
+    bundle = ""
     try:
         import certifi
         bundle = certifi.where()
     except Exception:
         bundle = ""
+    if not (bundle and os.path.isfile(bundle)):
+        try:
+            import certifi
+            cfile = getattr(certifi, "__file__", "") or ""
+            cand = os.path.join(os.path.dirname(cfile), "cacert.pem") if cfile else ""
+            if cand and os.path.isfile(cand):
+                bundle = cand
+        except Exception:
+            bundle = ""
     if bundle and os.path.isfile(bundle):
         os.environ["SSL_CERT_FILE"] = bundle
+        os.environ.setdefault("REQUESTS_CA_BUNDLE", bundle)
+        return
+    if os.environ.get("SSL_CERT_DIR"):
         return
     for d in ("/apex/com.android.conscrypt/cacerts",
               "/system/etc/security/cacerts"):

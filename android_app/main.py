@@ -169,23 +169,29 @@ def build_webview(url):
     s = wv.getSettings()
     s.setJavaScriptEnabled(True)
     s.setDomStorageEnabled(True)
+    s.setJavaScriptCanOpenWindowsAutomatically(True)
     s.setAllowFileAccess(False)
     s.setSupportZoom(False)                        # mobile page scales itself
     s.setBuiltInZoomControls(False)
     s.setMediaPlaybackRequiresUserGesture(False)
     s.setLoadWithOverviewMode(True)
     s.setUseWideViewPort(True)
+    try:
+        s.setMixedContentMode(2)                   # MIXED_CONTENT_COMPATIBILITY_MODE
+    except Exception:
+        pass
 
     wv.setWebViewClient(WebViewClient())
     # NOTE: no custom WebChromeClient - pyjnius can only proxy *interfaces*
     # and android.webkit.WebChromeClient is a class, so the old proxy raised
     # on construction. Default client keeps the WebView alive; the mobile
-    # page uses no confirm()/alert(), so nothing needs bridging.
+    # page uses no confirm()/alert()/prompt(), so nothing needs bridging.
 
-    # keep cookies (the 30-day "keep me signed in" session) for this app only
+    # Keep session cookies AND allow third-party cookies so Paystack's
+    # cross-origin checkout iframe and Nigerian bank 3DS auth work cleanly.
     CookieManager.getInstance().setAcceptCookie(True)
     try:
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, False)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, True)
     except Exception:
         pass
 

@@ -254,6 +254,7 @@ def main() -> int:
                     "main.pyc",                    # p4a entry point
                     "android_app/main.pyc",        # kivy shell
                     "android_app/diagnostics.pyc",  # on-device crash reporting
+                    "odu_tracker/https_client.pyc",
                     "odu_tracker/web/app.pyc",
                     "odu_tracker/web/static/index.html",
                     "odu_tracker/web/static/app.js",

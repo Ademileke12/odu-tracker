@@ -81,12 +81,16 @@ def state(cfg) -> dict:
 
 
 def _post(url: str, payload: dict, timeout: float) -> dict:
-    req = urllib.request.Request(
-        url, data=json.dumps(payload).encode("utf-8"),
+    from odu_tracker.https_client import fetch_json
+    return fetch_json(
+        url,
+        method="POST",
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json",
-                 "User-Agent": "odu-tracker/trial"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+                 "User-Agent": "odu-tracker/trial"},
+        timeout=timeout,
+        retries=0,
+    )
 
 
 def _bootstrap_local(cfg, rec: dict, now: int, tampered: bool) -> bool:

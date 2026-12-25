@@ -23,12 +23,21 @@ BASE = "https://speed.cloudflare.com"
 UA = "ODU-Tracker/0.1 (+local monitoring tool)"
 
 
+def _ca_verify():
+    try:
+        from odu_tracker.https_client import find_ca_bundle
+        return find_ca_bundle() or True
+    except Exception:
+        return True
+
+
 def _measure_latency(samples=3):
     best = None
+    verify = _ca_verify()
     for _ in range(samples):
         t0 = time.perf_counter()
         try:
-            requests.get(f"{BASE}/__down?bytes=0", timeout=6,
+            requests.get(f"{BASE}/__down?bytes=0", timeout=6, verify=verify,
                          headers={"User-Agent": UA, "Cache-Control": "no-cache"})
         except requests.RequestException:
             continue
@@ -44,6 +53,7 @@ def _measure_download(size_bytes, budget_s=20.0):
     ttfb = None
     try:
         with requests.get(f"{BASE}/__down?bytes={size_bytes}", stream=True, timeout=(10, 25),
+                          verify=_ca_verify(),
                           headers={"User-Agent": UA, "Cache-Control": "no-cache"}) as r:
             r.raise_for_status()
             first_chunk = True
@@ -66,7 +76,8 @@ def _measure_upload(size_bytes, budget_s=20.0):
     t0 = time.perf_counter()
     sent = 0
     try:
-        r = requests.post(f"{BASE}/__up", data=payload, timeout=(10, 30), headers={"User-Agent": UA})
+        r = requests.post(f"{BASE}/__up", data=payload, timeout=(10, 30),
+                          verify=_ca_verify(), headers={"User-Agent": UA})
         r.raise_for_status()
         sent = len(payload)
     except requests.RequestException:

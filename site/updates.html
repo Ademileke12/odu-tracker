@@ -37,7 +37,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.9</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.10</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -63,7 +63,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v2.1.9</span>
+      <span class="up-chip ok"><i></i>Current build · v2.1.10</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -98,9 +98,21 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v2.1.9</h3>
+          <h3 class="tl-ver">v2.1.10</h3>
           <span class="tl-date">25 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Critical Android login fix</b>: fixed an undeclared <code>S</code> state bug in <code>mobile.html</code> that crashed right after a successful sign-in and displayed a false "could not reach local engine" error on every Android device.</li>
+          <li><b>Android Paystack &amp; HTTPS SSL fix</b>: added a shared strictly-verified HTTPS client with multi-path CA discovery, Android Conscrypt CA support, and native Android <code>HttpsURLConnection</code> fallback so Paystack verification, force-update checks, and 24h trial sync never fail with <code>CERTIFICATE_VERIFY_FAILED</code>.</li>
+          <li><b>Android WebView upgrades</b>: enabled third-party cookies for Paystack 3DS checkout iframes, native Android Intents for WhatsApp and download links, an in-app Rename Device modal (replacing blocked <code>window.prompt</code>), synced Android APK version code, and reduced background polling load.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v2.1.9</h3>
+          <span class="tl-date">25 Dec 2026</span>
         </div>
         <ul>
           <li><b>Instant MTN PT10 sign-in</b>: moved post-login XML node discovery off the login request onto the background poller thread (preventing the 20s Android timeout) and reused the authenticated session cookie directly.</li>
@@ -551,7 +563,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.9</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.10</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">
