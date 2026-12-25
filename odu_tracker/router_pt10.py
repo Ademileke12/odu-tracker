@@ -48,6 +48,32 @@ PT10_ROOT_MARKERS = (
 _MAC_RE = re.compile(r"\b([0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5})\b")
 _IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
 _ERR_STRING_RE = re.compile(r"""var\s+errString\s*=\s*["']([^"']*)["']""", re.I)
+_PT10_LEAF_HEX_RE = re.compile(r"\b(EE[0-9A-F]{12})\b")
+_PT10_LIST_HEX_RE = re.compile(r"\b(FF[0-9A-F]{6})\b")
+
+# Confirmed live MTN PT10 (PT10UAT11.0-MTN) DataAPI hex IDs
+# Verified against live router capture (GET /dataapi.xml?cmd=...&token=<cookie>).
+PT10_SINGLE_IDS = {
+    "EE6B4AE804D5CB": "mode",          # e.g. "5G-NSA"
+    "EE7B3C08220D65": "lte_rsrp",      # e.g. "-76"
+    "EE8A982EA23DF2": "lte_rsrq",      # e.g. "-10"
+    "EECBF82A9E9375": "lte_sinr",      # e.g. "4"
+    "EE0BEAB861CAC0": "lte_arfcn",     # e.g. "6250"
+    "EE28ECCE84C60A": "conn_status",   # e.g. "connected"
+    "EEABC89A41C713": "sig_raw",       # e.g. "1-2-2"
+}
+
+PT10_CARRIER_LIST_ID = "FF6DD1B9"
+PT10_CARRIER_TAGS = {
+    "FFC02CBB": "arfcn",               # e.g. "634080" (n78) / "1650" (B3)
+    "FF4D5186": "freq_mhz",            # e.g. "3511.200"
+    "FF93FCCD": "bw_mhz",              # e.g. "100"
+    "FF76ED5E": "pci",                 # e.g. "981"
+    "FFB16BE0": "rsrp",                # e.g. "-86"
+    "FF1B4EF7": "rsrq",                # e.g. "-3"
+    "FFA2B0CE": "sinr",                # e.g. "20"
+    "FFABA119": "sinr_alt",            # e.g. "18"
+}
 
 # Known common GoAhead / Asiatelco / TR-069 leaf seeds as fallback if JS crawl
 # discovers only partial pages. Discovered router nodes always run FIRST.
@@ -428,8 +454,12 @@ class PT10Router:
             "devices": [],
             "leaf_nodes": [],
             "list_nodes": [],
+            "extra_hex_leaves": [],
+            "extra_hex_lists": [],
+            "device_hex_lists": [],
             "all": [],
         }
+        self._hex_hints = {}
         self._usage_peak_mb = 0.0
         self._diag_info = {}
 
@@ -514,7 +544,7 @@ class PT10Router:
 
             # If root wasn't the login page itself, probe common GoAhead login paths
             if not self._looks_logged_out(html):
-                for cand in ("/login.html", "/pub/login.html", "/index.html"):
+                for cand in ("/pub/login.htm", "/login.htm", "/login.html", "/pub/login.html", "/index.html"):
                     try:
                         r2 = self._get(cand, referer=login_url, timeout=4)
                         if r2.ok and self._looks_logged_out(r2.text or ""):
@@ -607,6 +637,7 @@ class PT10Router:
 
             self._home_url = resp.url
             self._home_html = body
+            self._sess.headers["Referer"] = self.base + "/index.htm"
             self._token = self._extract_token(body)
             self._login_ts = time.time()
             self.logged_in = True
@@ -672,8 +703,8 @@ class PT10Router:
             for pat in (
                 r'<script[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
                 r'<i?frame[^>]+src\s*=\s*["\']?([^"\'\s>]+)',
-                r'<a[^>]+href\s*=\s*["\']?([^"\'\s>#]+\.html?[^"\'\s>#]*)',
-                r'["\']([A-Za-z0-9_./\-]+\.(?:html?|js)(?:\?[^"\'\s<>]*)?)["\']',
+                r'<a[^>]+href\s*=\s*["\']?([^"\'\s>#]+\.(?:html?|asp)[^"\'\s>#]*)',
+                r'["\']([A-Za-z0-9_./\-]+\.(?:html?|asp|js)(?:\?[^"\'\s<>]*)?)["\']',
             ):
                 for raw in re.findall(pat, text or "", re.I):
                     raw_clean = raw.strip().split("#", 1)[0].split("?", 1)[0]
@@ -684,7 +715,7 @@ class PT10Router:
                         continue
                     if any(sk in low for sk in _SKIP_ASSETS):
                         continue
-                    is_page = low.endswith((".htm", ".html"))
+                    is_page = low.endswith((".htm", ".html", ".asp"))
                     target_bases = (bases if (is_page or low.endswith(".js")) and not raw_clean.startswith("/") else [base_url])
                     for b in target_bases:
                         u = urllib.parse.urljoin(b, raw_clean)
@@ -725,10 +756,10 @@ class PT10Router:
                 texts.append((rel, r.text))
                 if "subpage.js" in rel.lower():
                     subpage_texts.append(r.text)
-                # Follow links from ALL non-vendor .htm, .html, AND .js files (including menu_*.js!)
-                if rel.lower().endswith((".html", ".htm", ".js")) and "config.js" not in rel.lower():
+                # Follow links from ALL non-vendor .htm, .html, .asp, AND .js files (including menu_*.js!)
+                if rel.lower().endswith((".html", ".htm", ".asp", ".js")) and "config.js" not in rel.lower():
                     for nxt in _extract_links(r.url, r.text):
-                        if nxt not in seen and nxt not in queue and len(queue) < 140:
+                        if nxt not in seen and nxt not in queue and len(queue) < 160:
                             queue.append(nxt)
             except Exception:
                 continue
@@ -908,33 +939,105 @@ class PT10Router:
             if any(k in low for k in ("rsrp", "rsrq", "sinr", "rssi", "pci", "band", "cell", "5g", "nr", "lte", "net", "signal", "wan", "ip", "mode", "plmn", "oper", "model", "ver", "uptime", "sim", "mobile", "status", "info")):
                 status_n.append(n)
 
+        # Also harvest opaque PT10 hex leaf IDs (EE...) and list IDs (FF...) from
+        # every crawled .asp/.htm/.js page so usage, WAN IP, firmware, and connected
+        # device tables are discovered automatically alongside the known signal IDs.
+        extra_hex_leaves = []
+        extra_hex_lists = []
+        hex_hints = {}
+        asp_pages = [p for p in fetched_urls if p.lower().endswith(".asp")]
+
+        for rel, txt in texts:
+            if "subpage.js" in rel.lower():
+                continue
+            for m in _PT10_LEAF_HEX_RE.finditer(txt):
+                hid = m.group(1)
+                if hid not in PT10_SINGLE_IDS and hid not in extra_hex_leaves:
+                    extra_hex_leaves.append(hid)
+                if hid not in hex_hints:
+                    # Scope context to the SAME line so adjacent lines don't cross-contaminate hints
+                    lstart = txt.rfind("\n", 0, m.start()) + 1
+                    lend = txt.find("\n", m.end())
+                    if lend == -1:
+                        lend = len(txt)
+                    line_ctx = txt[max(lstart, m.start() - 80):min(lend, m.end() + 80)]
+                    words = re.findall(r"[A-Za-z][A-Za-z0-9_]{2,24}", line_ctx)
+                    keep = [w for w in words if w.lower() not in (
+                        "var", "let", "const", "function", "return", "null", "true", "false",
+                        "document", "getelementbyid", "innerhtml", "text", "val", "find",
+                        "node", "list", "cmd", "data", "xml", "str", "span", "div", "input",
+                    ) and not w.startswith(("EE", "FF"))]
+                    if keep:
+                        hex_hints[hid] = "/".join(dict.fromkeys(keep[:3]))
+            for m in _PT10_LIST_HEX_RE.finditer(txt):
+                fid = m.group(1)
+                if fid == PT10_CARRIER_LIST_ID or fid in PT10_CARRIER_TAGS:
+                    continue
+                # Only treat FF... as a list ID when passed to a list/pull_leafs call
+                ctx_before = txt[max(0, m.start() - 80):m.start()]
+                if re.search(r'(?:pull_leafs|list\s*=|_pull_leafs_all_)', ctx_before, re.I):
+                    if fid not in extra_hex_lists:
+                        extra_hex_lists.append(fid)
+
+        # Probe any newly discovered extra FF... lists ONCE to identify which hold
+        # connected devices (rows with MAC addresses) or usage counters.
+        device_hex_lists = []
+        extra_list_shapes = {}
+        for fid in extra_hex_lists[:20]:
+            xml = self._call_dataapi("_pull_leafs_all_", f"list={fid}")
+            if not xml:
+                continue
+            lv, rw = _parse_xml_leaves(xml)
+            has_mac = any(_norm_mac(v) for row in rw for v in row.values()) or any(_norm_mac(v) for v in lv.values())
+            if has_mac:
+                device_hex_lists.append(fid)
+                extra_list_shapes[fid] = f"devices({len(rw)} rows)"
+            elif rw or lv:
+                tags = sorted({k for row in rw for k in row.keys()} | set(lv.keys()))[:6]
+                extra_list_shapes[fid] = f"rows={len(rw)},tags={','.join(tags)}"
+
+        self._hex_hints = hex_hints
         self._nodes = {
             "status": status_n or list(_SEED_STATUS_NODES),
             "usage": usage_n or list(_SEED_USAGE_NODES),
             "devices": dev_n or list(_SEED_DEVICE_NODES),
             "leaf_nodes": _prioritize(leaf_nodes)[:45],
             "list_nodes": _prioritize(list_nodes)[:35],
+            "extra_hex_leaves": extra_hex_leaves[:60],
+            "extra_hex_lists": extra_hex_lists[:20],
+            "device_hex_lists": device_hex_lists,
             "all": all_disc,
         }
         self._diag_info["api_url"] = self._api_url.replace(self.base, "")
         self._diag_info["api_method"] = self._api_method
         self._diag_info["fetched_count"] = len(fetched_urls)
-        self._diag_info["fetched_pages"] = fetched_urls[:24]
+        self._diag_info["asp_pages"] = asp_pages[:16]
+        self._diag_info["fetched_pages"] = fetched_urls[:20]
         self._diag_info["leaf_count"] = len(leaf_nodes)
         self._diag_info["list_count"] = len(list_nodes)
-        self._diag_info["sample_leaf_nodes"] = leaf_nodes[:20]
-        self._diag_info["sample_list_nodes"] = list_nodes[:20]
+        self._diag_info["extra_hex_lists"] = extra_list_shapes
+        self._diag_info["extra_hex_leaves_count"] = len(extra_hex_leaves)
+        self._diag_info["hex_hints"] = {k: hex_hints[k] for k in extra_hex_leaves[:18] if k in hex_hints}
         self._discovered = True
 
     # ------------------------------------------------------------ DataAPI XML
+    def _live_token(self) -> str:
+        """PT10 rotates its 'token' cookie frequently — ALWAYS read it fresh."""
+        for name in ("token", "tk", "CSRFToken", "csrf_token"):
+            v = self._sess.cookies.get(name)
+            if v:
+                self._token = v
+                return v
+        return self._token or self._extract_token(self._home_html)
+
     def _call_dataapi(self, cmd: str, param_kv: str) -> str:
-        """Execute one dataapi.xml request (honouring GET/POST detected from subpage.js)."""
-        tok = self._token or self._extract_token(self._home_html)
+        """Execute one dataapi.xml request using the freshest token cookie."""
+        tok = self._live_token()
         payload = f"cmd={cmd}&{param_kv}"
         if tok:
             payload += f"&token={urllib.parse.quote(tok, safe='')}"
         headers = {
-            "Referer": self._home_url,
+            "Referer": self.base + "/index.htm",
             "X-Requested-With": "XMLHttpRequest",
             "Accept": "application/xml, text/xml, */*; q=0.01",
         }
@@ -967,6 +1070,139 @@ class PT10Router:
             except Exception:
                 continue
         return first_xml
+
+    def _pull_pt10_known(self):
+        """Query the confirmed live MTN PT10 hex IDs (signal, 5G/LTE carriers, mode).
+
+        Returns (mapped_leaves, carrier_rows, first_xml).
+        """
+        mapped = {}
+        carriers = []
+        first_xml = ""
+
+        # 1) Confirmed single leaves: cmd=_pull_leaf_val_&node=ID1;ID2;...;
+        node_param = "".join(k + ";" for k in PT10_SINGLE_IDS)
+        xml_single = self._call_dataapi("_pull_leaf_val_", f"node={node_param}")
+        if xml_single:
+            first_xml = xml_single
+            safe = re.sub(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)", "&amp;", xml_single.strip())
+            try:
+                root = ET.fromstring(safe)
+                for el in root.iter():
+                    tag = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+                    if tag in PT10_SINGLE_IDS:
+                        val = (el.text or "").strip()
+                        if val and val not in ("--", "N/A"):
+                            mapped[PT10_SINGLE_IDS[tag]] = val
+            except ET.ParseError:
+                lv, _ = _parse_xml_leaves(xml_single)
+                for hid, name in PT10_SINGLE_IDS.items():
+                    if hid in lv:
+                        mapped[name] = lv[hid]
+
+        # 2) Confirmed 5G/LTE carrier list: cmd=_pull_leafs_all_&list=FF6DD1B9
+        xml_list = self._call_dataapi("_pull_leafs_all_", f"list={PT10_CARRIER_LIST_ID}")
+        if xml_list:
+            if not first_xml:
+                first_xml = xml_list
+            safe = re.sub(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)", "&amp;", xml_list.strip())
+            try:
+                root = ET.fromstring(safe)
+                for item in root.iter("list"):
+                    rec = {"_id": item.get("id") or ""}
+                    for el in item:
+                        tag = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+                        val = (el.text or "").strip()
+                        if tag in PT10_CARRIER_TAGS and val and val not in ("--", "N/A"):
+                            rec[PT10_CARRIER_TAGS[tag]] = val
+                    if len(rec) > 1:
+                        carriers.append(rec)
+            except ET.ParseError:
+                pass
+
+        # Map primary 5G NR carrier + LTE anchor carrier into canonical leaf names
+        nr_c = None
+        lte_c = None
+        for c in carriers:
+            freq = _to_float(c.get("freq_mhz"))
+            arfcn = _to_float(c.get("arfcn"))
+            is_nr = (freq is not None and freq >= 2500.0) or (arfcn is not None and arfcn >= 600000)
+            if is_nr and nr_c is None:
+                nr_c = c
+            elif not is_nr and lte_c is None:
+                lte_c = c
+        if nr_c is None and carriers and "5g" in str(mapped.get("mode") or "").lower():
+            nr_c = carriers[0]
+
+        if nr_c:
+            if nr_c.get("rsrp"):
+                mapped["nr_rsrp"] = nr_c["rsrp"]
+            if nr_c.get("rsrq"):
+                mapped["nr_rsrq"] = nr_c["rsrq"]
+            if nr_c.get("sinr") or nr_c.get("sinr_alt"):
+                mapped["nr_sinr"] = nr_c.get("sinr") or nr_c.get("sinr_alt")
+            if nr_c.get("pci"):
+                mapped["pci"] = nr_c["pci"]
+            if nr_c.get("arfcn"):
+                mapped["nr_arfcn"] = nr_c["arfcn"]
+            freq = _to_float(nr_c.get("freq_mhz"))
+            bw = nr_c.get("bw_mhz")
+            if freq is not None:
+                if 3300 <= freq <= 3800:
+                    bname = "n78"
+                elif 2496 <= freq <= 2690:
+                    bname = "n41"
+                elif 3800 < freq <= 4200:
+                    bname = "n77"
+                elif 700 <= freq <= 805:
+                    bname = "n28"
+                else:
+                    bname = f"{freq:.0f}MHz"
+                mapped["band"] = f"{bname} ({bw}MHz)" if bw else bname
+        if lte_c:
+            mapped.setdefault("lte_rsrp", lte_c.get("rsrp", ""))
+            mapped.setdefault("lte_rsrq", lte_c.get("rsrq", ""))
+            mapped.setdefault("pci", lte_c.get("pci", ""))
+
+        if mapped.get("mode"):
+            mapped["network_type_str"] = mapped["mode"]
+
+        return mapped, carriers, first_xml
+
+    def _pull_extra_hex(self):
+        """Pull any extra discovered PT10 hex device lists and hinted EE... leaves."""
+        leaves = {}
+        rows = []
+        # 1) Pull auto-detected device lists (FF... lists whose rows contain MACs)
+        for fid in (self._nodes.get("device_hex_lists") or []):
+            xml = self._call_dataapi("_pull_leafs_all_", f"list={fid}")
+            if xml:
+                lv, rw = _parse_xml_leaves(xml)
+                leaves.update(lv)
+                rows.extend(rw)
+
+        # 2) Pull extra discovered EE... leaves in batches of 15 via semicolon-delimited node=
+        extra_ids = [hid for hid in (self._nodes.get("extra_hex_leaves") or []) if hid not in PT10_SINGLE_IDS]
+        # Prefer leaves whose .asp context hint suggests usage/WAN/firmware/uptime
+        hint_kw = ("byte", "flow", "flux", "traffic", "usage", "rx", "tx", "dl", "ul",
+                   "wan", "ip", "up", "time", "fw", "ver", "soft", "model", "oper", "spn", "sim", "stat")
+        prio_ids = [h for h in extra_ids if any(k in (self._hex_hints.get(h) or "").lower() for k in hint_kw)]
+        pull_ids = (prio_ids or extra_ids)[:30]
+        for i in range(0, len(pull_ids), 15):
+            batch = pull_ids[i:i + 15]
+            node_param = "".join(h + ";" for h in batch)
+            xml = self._call_dataapi("_pull_leaf_val_", f"node={node_param}")
+            if not xml:
+                continue
+            lv, rw = _parse_xml_leaves(xml)
+            rows.extend(rw)
+            for k, v in lv.items():
+                # Attach contextual hint name alongside raw hex ID so _extract_metrics can recognize it
+                hint = self._hex_hints.get(k) or ""
+                if hint:
+                    leaves[f"{hint}_{k}"] = v
+                leaves[k] = v
+        return leaves, rows
 
     def _pull_nodes(self, leaf_nodes, list_nodes, fallback_nodes=None):
         """Fetch discovered list_ids (_pull_leafs_all_) and node_ids (_pull_leaf_val_)."""
@@ -1042,6 +1278,7 @@ class PT10Router:
             mac = ""
             ip = ""
             host = ""
+            fallback_host = ""
             iface = "Wi-Fi"
             for k, v in rec.items():
                 lk = k.lower()
@@ -1053,28 +1290,40 @@ class PT10Router:
                     if m:
                         mac = m
                         continue
-                if not ip and ("ip" in lk or "addr" in lk):
+                # Match IPv4 both by key name and by exact value (supports opaque hex tags FF...)
+                if not ip and ("ip" in lk or "addr" in lk or _IPV4_RE.fullmatch(sv)):
                     im = _IPV4_RE.search(sv)
                     if im and not im.group(1).startswith("0.") and im.group(1) != self.ip:
                         ip = im.group(1)
                         continue
-                if not host and any(hk in lk for hk in ("host", "name", "dev", "alias")):
-                    if not _norm_mac(sv) and not _IPV4_RE.fullmatch(sv):
-                        host = sv[:64]
                 if any(ik in lk for ik in ("iface", "interface", "type", "conn", "port", "band")):
                     if any(w in sv.lower() for w in ("lan", "eth", "wire")):
                         iface = "LAN"
                     elif any(w in sv.lower() for w in ("wifi", "wlan", "2.4", "5g", "wireless")):
                         iface = "Wi-Fi"
+                if not host and any(hk in lk for hk in ("host", "name", "dev", "alias")):
+                    if not _norm_mac(sv) and not _IPV4_RE.fullmatch(sv):
+                        host = sv[:64]
+                elif not fallback_host and not _norm_mac(sv) and not _IPV4_RE.fullmatch(sv):
+                    # Opaque hex-tag fallback for device hostname (skip pure numbers / booleans / iface labels)
+                    low_sv = sv.lower()
+                    if (
+                        2 <= len(sv) <= 48
+                        and not sv.isdigit()
+                        and low_sv not in ("true", "false", "n/a", "--", "wifi", "wlan", "lan", "eth", "online", "offline", "active", "connected", "static", "dhcp")
+                        and any(ch.isalpha() for ch in sv)
+                    ):
+                        fallback_host = sv[:64]
             if mac:
+                final_host = host or fallback_host
                 cur = merged.get(mac)
                 if not cur:
-                    merged[mac] = {"mac": mac, "ip": ip, "hostname": host, "iface": iface}
+                    merged[mac] = {"mac": mac, "ip": ip, "hostname": final_host, "iface": iface}
                 else:
                     if ip and not cur.get("ip"):
                         cur["ip"] = ip
-                    if host and not cur.get("hostname"):
-                        cur["hostname"] = host
+                    if final_host and not cur.get("hostname"):
+                        cur["hostname"] = final_host
 
         for r in rows:
             _ingest(r)
@@ -1236,38 +1485,58 @@ class PT10Router:
                 self.discover()
             except Exception:
                 pass
-        fallback = []
-        seen = set()
-        for bucket in ("status", "usage", "devices"):
-            for n in self._nodes.get(bucket, []):
-                if n not in seen:
-                    seen.add(n)
-                    fallback.append(n)
-        leaf_nodes = self._nodes.get("leaf_nodes") or []
-        list_nodes = self._nodes.get("list_nodes") or []
-        leaves, rows, first_xml = self._pull_nodes(leaf_nodes, list_nodes, fallback_nodes=fallback)
-        if not leaves and not rows:
-            # Session may have expired silently — re-login once and retry
+
+        # 1) Direct query of confirmed live MTN PT10 hex IDs (signal, 5G/LTE carriers, mode)
+        known_leaves, carrier_rows, first_xml = self._pull_pt10_known()
+        if not known_leaves and not carrier_rows:
+            # Session or token cookie may have expired — re-login once and retry
             self.logged_in = False
             self._ensure()
-            leaves, rows, first_xml = self._pull_nodes(leaf_nodes, list_nodes, fallback_nodes=fallback)
+            known_leaves, carrier_rows, first_xml = self._pull_pt10_known()
 
+        leaves = dict(known_leaves)
+        rows = []
+
+        # 2) Pull any extra discovered PT10 hex device lists & hinted EE... leaves
+        extra_leaves, extra_rows = self._pull_extra_hex()
+        for k, v in extra_leaves.items():
+            leaves.setdefault(k, v)
+        rows.extend(extra_rows)
+
+        # 3) Also pull any standard named nodes discovered on non-hex firmware variants
+        leaf_nodes = [n for n in (self._nodes.get("leaf_nodes") or []) if not _PT10_LEAF_HEX_RE.fullmatch(n)]
+        list_nodes = [n for n in (self._nodes.get("list_nodes") or []) if not _PT10_LIST_HEX_RE.fullmatch(n)]
+        if leaf_nodes or list_nodes:
+            lv2, rw2, xml2 = self._pull_nodes(leaf_nodes, list_nodes, fallback_nodes=None)
+            for k, v in lv2.items():
+                leaves.setdefault(k, v)
+            rows.extend(rw2)
+            if not first_xml and xml2:
+                first_xml = xml2
+
+        self._diag_info["pt10_signal"] = {
+            k: known_leaves[k]
+            for k in ("mode", "conn_status", "nr_rsrp", "nr_rsrq", "nr_sinr", "lte_rsrp", "lte_sinr", "band", "pci")
+            if k in known_leaves
+        }
         self._diag_info["live_keys_count"] = len(leaves)
-        self._diag_info["last_leaf_keys"] = sorted(leaves.keys())[:35]
-        if not leaves and not rows:
-            if not first_xml:
-                try:
-                    first_xml = self._call_dataapi("_pull_leaf_val_", "node=InternetGatewayDevice.DeviceInfo.ModelName")
-                except Exception:
-                    first_xml = ""
-            if first_xml:
-                self._diag_info["sample_xml"] = re.sub(r"\s+", " ", first_xml).strip()[:420]
+        self._diag_info["last_leaf_keys"] = sorted(leaves.keys())[:30]
+        if not leaves and not rows and first_xml:
+            self._diag_info["sample_xml"] = re.sub(r"\s+", " ", first_xml).strip()[:400]
         else:
             self._diag_info.pop("sample_xml", None)
 
         devices = self._extract_devices(leaves, rows)
         net, hi, flow_new = self._extract_metrics(leaves)
-        runtime = {"real_fwversion": hi.get("firmware") or "", "board_type": hi.get("model") or "MTN PT10"}
+        if known_leaves.get("conn_status"):
+            hi["network_status"] = known_leaves["conn_status"]
+        if known_leaves.get("lte_rsrp"):
+            net.setdefault("lte_rsrp", known_leaves["lte_rsrp"])
+        if known_leaves.get("lte_rsrq"):
+            net.setdefault("lte_rsrq", known_leaves["lte_rsrq"])
+        if known_leaves.get("lte_sinr"):
+            net.setdefault("lte_sinr", known_leaves["lte_sinr"])
+        runtime = {"real_fwversion": hi.get("firmware") or "PT10", "board_type": hi.get("model") or "MTN PT10 5G"}
         return {
             "all_device": {"data": {"clients": devices}} if devices else {},
             "home_info": hi,

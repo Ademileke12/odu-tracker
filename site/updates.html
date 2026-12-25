@@ -37,7 +37,7 @@
     <a href="index.html#how">How it works</a>
     <a href="index.html#support">Support</a>
   </nav>
-  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.11</span></span>
+  <span class="verchip" title="Latest release"><i class="dot"></i><span id="vertext">v2.1.12</span></span>
   <button class="mode-btn" id="modeBtn" title="Toggle light / dark" aria-label="Toggle theme"><span id="modeIco">☾</span></button>
   <a class="topbar-cta" href="index.html">Home</a>
   <button class="nav-btn" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="topnav"><span></span><span></span></button>
@@ -63,7 +63,7 @@
     </p>
 
     <div class="up-status reveal">
-      <span class="up-chip ok"><i></i>Current build · v2.1.11</span>
+      <span class="up-chip ok"><i></i>Current build · v2.1.12</span>
       <span class="up-chip ok"><i></i>Downloads · open</span>
       <span class="up-chip ok"><i></i>Trial · 24h live</span>
       <span class="up-chip ok"><i></i>Payments · live</span>
@@ -98,9 +98,20 @@
     <div class="tl">
       <article class="tl-item latest reveal">
         <div class="tl-head">
-          <h3 class="tl-ver">v2.1.11</h3>
+          <h3 class="tl-ver">v2.1.12</h3>
           <span class="tl-date">25 Dec 2026</span>
           <span class="wn-tag">CURRENT</span>
+        </div>
+        <ul>
+          <li><b>Confirmed live MTN PT10 5G/LTE signal &amp; network telemetry</b>: added the verified PT10 DataAPI hex ID map (<code>FF6DD1B9</code> 5G/LTE carrier list for RSRP, RSRQ, SINR, PCI, ARFCN &amp; band, plus <code>EE...</code> single leaves for 5G-NSA network mode, LTE anchor RSRP/RSRQ/SINR, and connection status) with live rotating <code>token</code> cookie refresh on every poll.</li>
+          <li><b>PT10 <code>.asp</code> page &amp; hex-table auto-discovery</b>: crawler now follows hashed <code>.asp</code> subpages and automatically extracts connected devices and usage/WAN counters even when XML tags are opaque hex IDs.</li>
+        </ul>
+      </article>
+
+      <article class="tl-item reveal">
+        <div class="tl-head">
+          <h3 class="tl-ver">v2.1.11</h3>
+          <span class="tl-date">25 Dec 2026</span>
         </div>
         <ul>
           <li><b>MTN PT10 live signal, network &amp; device telemetry</b>: upgraded the PT10 driver to follow <code>menu_*.js</code> sub-menus, parse <code>subpage.js</code> callback-first wrapper functions (<code>__pull_leaf*_by_srv</code>), query <code>dataapi.xml</code> over GET/POST per <code>list_id</code> and <code>node_id</code>, and populate Home signal (RSRP/RSSI), 5G network mode, firmware, usage, and connected devices.</li>
@@ -574,7 +585,7 @@
         <circle cx="24" cy="26" r="3" fill="#0a0a0a"/>
       </svg>
       ODU<b>TRACKER</b>
-      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.11</span></span>
+      <span class="verchip small"><i class="dot"></i><span class="footer-ver">v2.1.12</span></span>
     </div>
     <p>Created by <b>anakincoco</b> · <a href="mailto:srimpkoyonko@gmail.com">srimpkoyonko@gmail.com</a></p>
     <p class="footer-links">

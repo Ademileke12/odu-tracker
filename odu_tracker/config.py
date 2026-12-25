@@ -19,9 +19,11 @@ import json
 import os
 import secrets
 import sys
+import threading
 from pathlib import Path
 
 APP_DIR = None
+_CFG_LOCK = threading.Lock()
 
 
 def on_android() -> bool:
@@ -182,13 +184,14 @@ def _load_config_file() -> dict:
 
 def _save_config_file(cfg: dict):
     cfg_path, _, _ = _paths()
-    tmp = cfg_path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    os.replace(tmp, cfg_path)
-    try:
-        os.chmod(cfg_path, 0o600)
-    except OSError:
-        pass
+    with _CFG_LOCK:
+        tmp = cfg_path.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        os.replace(tmp, cfg_path)
+        try:
+            os.chmod(cfg_path, 0o600)
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------- secret key
