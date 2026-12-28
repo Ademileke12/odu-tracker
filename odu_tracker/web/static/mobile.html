@@ -541,6 +541,9 @@ nav .bdg{position:absolute;top:5px;right:calc(50% - 22px);background:var(--red);
     <div class="h">Signal &amp; outages</div>
     <div class="card flat" id="mSigCard">
       <div class="mini"><span>Live RSRP</span><b id="mSigRsrp">…</b></div>
+      <div class="mini" id="mSigQualRow" hidden><span>RSRQ / SINR</span><b id="mSigQual">…</b></div>
+      <div class="mini" id="mSigBandRow" hidden><span>Band / PCI</span><b id="mSigBand">…</b></div>
+      <div class="mini" id="mSigLteRow" hidden><span>LTE anchor</span><b id="mSigLte">…</b></div>
       <div class="mini"><span>Peak hold</span><b id="mSigPeak">…</b></div>
       <div class="mini"><span>24h uptime</span><b id="mSigUp">100%</b></div>
       <div class="mini"><span>Recorded drops</span><b id="mSigDrops">0</b></div>
@@ -1457,8 +1460,29 @@ async function renderMore(st) {
   try {
     const sig = await api('/api/signal?hours=24');
     const c = sig.current || {};
-    if ($('#mSigRsrp')) $('#mSigRsrp').textContent = c.rsrp != null ? (c.rsrp + ' dBm (' + c.quality + ')') : '—';
-    if ($('#mSigPeak')) $('#mSigPeak').textContent = sig.peak_rsrp != null ? (sig.peak_rsrp + ' dBm') : '—';
+    if ($('#mSigRsrp')) $('#mSigRsrp').textContent = c.rsrp != null ? (c.rsrp + ' dBm (' + c.quality + ')') : 'n/a';
+    if ($('#mSigQualRow')) {
+      const qParts = [];
+      if (c.rsrq != null) qParts.push(c.rsrq + ' dB');
+      if (c.sinr != null) qParts.push('SINR ' + c.sinr + ' dB');
+      $('#mSigQualRow').hidden = !qParts.length;
+      if (qParts.length) $('#mSigQual').textContent = qParts.join(' · ');
+    }
+    if ($('#mSigBandRow')) {
+      const bParts = [];
+      if (c.band) bParts.push(c.band);
+      if (c.pci) bParts.push('PCI ' + c.pci);
+      $('#mSigBandRow').hidden = !bParts.length;
+      if (bParts.length) $('#mSigBand').textContent = bParts.join(' · ');
+    }
+    if ($('#mSigLteRow')) {
+      const lParts = [];
+      if (c.lte_rsrp != null) lParts.push(c.lte_rsrp + ' dBm');
+      if (c.lte_sinr != null) lParts.push('SINR ' + c.lte_sinr + ' dB');
+      $('#mSigLteRow').hidden = !lParts.length;
+      if (lParts.length) $('#mSigLte').textContent = lParts.join(' · ');
+    }
+    if ($('#mSigPeak')) $('#mSigPeak').textContent = sig.peak_rsrp != null ? (sig.peak_rsrp + ' dBm') : 'n/a';
     if ($('#mSigUp')) $('#mSigUp').textContent = (sig.uptime_24h ?? 100).toFixed(2) + '%';
     if ($('#mSigDrops')) $('#mSigDrops').textContent = String((sig.outages || []).length);
     if ($('#mSigTip')) $('#mSigTip').textContent = c.tip || '';

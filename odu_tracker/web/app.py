@@ -347,11 +347,18 @@ def create_app(cfg: Config, poller: Poller):
             info["error"] = str(exc)[:180]
 
         # Always attach live driver diagnostics even if GET / timed out or failed
-        if getattr(getattr(poller, "router", None), "diag_summary", None):
+        router_obj = getattr(poller, "router", None)
+        if getattr(router_obj, "diag_summary", None):
             try:
-                info["driver_diag"] = poller.router.diag_summary()
+                info["driver_diag"] = router_obj.diag_summary()
             except Exception:
                 pass
+        # On-demand safe PT10 menu & Throughput/Devices hex-ID inspection
+        if getattr(router_obj, "deep_menu_diag", None) and getattr(router_obj, "logged_in", False):
+            try:
+                info["pt10_deep"] = router_obj.deep_menu_diag()
+            except Exception as exc:
+                info["pt10_deep_err"] = str(exc)[:120]
 
         lines = [
             f"ODU Tracker Router Diagnostic (v{info['version']})",
@@ -370,15 +377,29 @@ def create_app(cfg: Config, poller: Poller):
             )
         if info.get("driver_diag"):
             dd = info["driver_diag"]
-            lines.append("Driver diag: " + str(dd)[:2400])
-        if info["xml_calls"]:
-            lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
-        if info["endpoints"]:
-            lines.append("Endpoints:\n- " + "\n- ".join(info["endpoints"][:20]))
-        if info["auth_snippets"]:
-            lines.append("Auth snippets:\n" + "\n---\n".join(info["auth_snippets"][:4]))
-        if info["root_preview"]:
-            lines.append("Root HTML:\n" + info["root_preview"])
+            lines.append("Driver diag: " + str(dd)[:1200])
+        if info.get("pt10_deep"):
+            pd = info["pt10_deep"]
+            lines.append("PT10 menus: " + str(pd.get("menus") or {})[:1200])
+            if pd.get("safe_pages_read"):
+                lines.append("PT10 safe pages: " + ", ".join(pd["safe_pages_read"][:10]))
+            if pd.get("found_lists"):
+                lines.append("PT10 lists: " + str(pd["found_lists"])[:600])
+            if pd.get("found_leaves"):
+                lines.append("PT10 leaves: " + str(pd["found_leaves"])[:600])
+        if info.get("pt10_deep_err"):
+            lines.append("PT10 deep err: " + info["pt10_deep_err"])
+        # Skip boilerplate login/XML snippets when PT10 signal is already confirmed live
+        has_pt10_live = bool((info.get("driver_diag") or {}).get("pt10_signal"))
+        if not has_pt10_live:
+            if info["xml_calls"]:
+                lines.append("XML/DataAPI calls:\n- " + "\n- ".join(info["xml_calls"][:20]))
+            if info["endpoints"]:
+                lines.append("Endpoints:\n- " + "\n- ".join(info["endpoints"][:20]))
+            if info["auth_snippets"]:
+                lines.append("Auth snippets:\n" + "\n---\n".join(info["auth_snippets"][:4]))
+            if info["root_preview"]:
+                lines.append("Root HTML:\n" + info["root_preview"])
         report = "\n".join(lines)
         wa_url = "https://wa.me/2348118994701?text=" + _up.quote(report[:3500])
         return jsonify({
@@ -956,6 +977,14 @@ def create_app(cfg: Config, poller: Poller):
                 "rsrp": rsrp, "rsrq": rsrq, "sinr": sinr,
                 "level": int(lvl) if lvl is not None else None,
                 "net_type": ntype, "operator": op,
+                "band": str(net.get("band") or ""),
+                "pci": str(net.get("pci") or ""),
+                "arfcn": str(net.get("nr_arfcn") or net.get("arfcn") or ""),
+                "lte_rsrp": _num(net.get("lte_rsrp")),
+                "lte_rsrq": _num(net.get("lte_rsrq")),
+                "lte_sinr": _num(net.get("lte_sinr")),
+                "lte_arfcn": str(net.get("lte_arfcn") or ""),
+                "conn_status": str(hi.get("network_status") or ""),
                 "quality": quality, "tip": tip,
             },
             "peak_rsrp": poller._peak_rsrp,

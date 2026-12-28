@@ -463,6 +463,7 @@ class PT10Router:
             "all": [],
         }
         self._hex_hints = {}
+        self._discovered_dev_lists = []
         self._usage_peak_mb = 0.0
         self._diag_info = {}
 
@@ -1143,6 +1144,179 @@ class PT10Router:
         """Safe diagnostic info (node names & non-sensitive structure only, zero passwords/tokens/MACs)."""
         return dict(self._diag_info)
 
+    def deep_menu_diag(self):
+        """On-demand ONLY (triggered by Send Router Diagnostics, never by polling).
+
+        Reads the router's static menu JS files + outer tab HTML shells (safe,
+        read-only) to dump the exact menu -> page mapping and safely inspect
+        ONLY explicitly allowlisted read-only Throughput / Connected Devices
+        subpages so we capture the exact EE.../FF... hex IDs without ever
+        touching dangerous .asp handlers (reboot/reset/logout/ping/upgrade).
+        """
+        with self._lock:
+            self._ensure()
+            out = {
+                "menus": {},
+                "safe_pages_read": [],
+                "found_lists": {},
+                "found_leaves": {},
+            }
+            static_menu_js = (
+                "/menu.js", "/pmenu.js", "/menu_network.js",
+                "/menu_mobile.js", "/menu_wifi.js", "/menu_settings.js",
+            )
+            tab_shells = ("/network.htm", "/wifi.htm", "/mobile.htm", "/settings.htm")
+
+            # 1) Read str_menu.js to resolve menu string variables -> English labels
+            str_labels = {}
+            try:
+                rs = self._get("/str_menu.js", referer=self.base + "/index.htm", timeout=2.0)
+                if rs.ok and rs.text and not self._looks_logged_out(rs.text):
+                    for m in re.finditer(r'(?:var\s+)?([A-Za-z0-9_$]+)\s*=\s*["\']([^"\']{1,60})["\']', rs.text):
+                        str_labels[m.group(1)] = m.group(2).strip()
+            except Exception:
+                pass
+
+            # 2) Read static menu*.js + outer tab HTML shells and capture compact snippets
+            menu_texts = []
+            for path in (*static_menu_js, *tab_shells):
+                try:
+                    r = self._get(path, referer=self.base + "/index.htm", timeout=2.0)
+                    if not r.ok or not r.text or self._looks_logged_out(r.text):
+                        continue
+                    rel = r.url.replace(self.base, "")
+                    menu_texts.append((rel, r.text))
+                    if rel.endswith(".js"):
+                        # Condense menu JS (strip comments & whitespace) so every menu->page entry fits in diagnostics
+                        cleaned = re.sub(r"//[^\n]*", "", r.text)
+                        cleaned = re.sub(r"/\*[\s\S]*?\*/", "", cleaned)
+                        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+                        # Replace string var names with human labels where helpful (keep short)
+                        out["menus"][rel] = cleaned[:360]
+                except Exception:
+                    continue
+
+            # 3) Identify ONLY safe read-only subpages (Throughput / Traffic / Devices / Clients / DHCP / Status)
+            _SAFE_KW = (
+                "through", "traffic", "flow", "flux", "stat", "usage", "data",
+                "client", "device", "dhcp", "host", "sta", "connect", "user",
+                "status", "overview", "info", "lan", "wan", "wlan", "wifi",
+            )
+            _DENY_KW = (
+                "reboot", "reset", "restore", "upgrade", "update", "logout",
+                "ping", "trace", "diag", "sms", "ussd", "wps", "clear", "del",
+                "backup", "pass", "pwd", "pin", "puk", "format", "factory",
+                "firewall", "dmz", "upnp", "ddns", "vpn", "tr069", "cwmp",
+                "action", "login", "debug", "shell", "cmd", "export", "import",
+            )
+
+            safe_candidates = []
+            seen_cand = set()
+            for rel, txt in menu_texts:
+                for m in re.finditer(r'([A-Za-z0-9_./\-]+\.(?:asp|html?))', txt, re.I):
+                    page = m.group(1).strip()
+                    low_p = page.lower()
+                    if any(dk in low_p for dk in _DENY_KW):
+                        continue
+                    # Inspect same line for human label (or resolve str_menu.js var on same line)
+                    lstart = txt.rfind("\n", 0, m.start()) + 1
+                    lend = txt.find("\n", m.end())
+                    if lend == -1:
+                        lend = len(txt)
+                    line = txt[lstart:lend]
+                    resolved_line = line
+                    for ident in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]{2,40})\b", line):
+                        if ident in str_labels:
+                            resolved_line += " " + str_labels[ident]
+                    low_ctx = (low_p + " " + resolved_line).lower()
+                    if any(dk in low_ctx for dk in _DENY_KW):
+                        continue
+                    if any(sk in low_ctx for sk in _SAFE_KW):
+                        # Priority: throughput/traffic/client/device/dhcp first
+                        prio = 0 if any(k in low_ctx for k in ("through", "traffic", "flow", "client", "device", "dhcp", "host", "sta")) else 1
+                        url = urllib.parse.urljoin(self.base + "/", page)
+                        if self.ip in url and url not in seen_cand and url.replace(self.base, "") not in tab_shells:
+                            seen_cand.add(url)
+                            safe_candidates.append((prio, url, resolved_line.strip()[:80]))
+
+            safe_candidates.sort(key=lambda x: x[0])
+
+            # 4) Safely fetch up to 6 allowlisted read-only subpages & extract EE.../FF... hex IDs
+            found_ff = []
+            found_ee = {}
+            for _prio, url, hint_line in safe_candidates[:6]:
+                try:
+                    r = self._get(url, referer=self.base + "/index.htm", timeout=2.5)
+                    if not r.ok or not r.text or self._looks_logged_out(r.text):
+                        continue
+                    rel = r.url.replace(self.base, "")
+                    out["safe_pages_read"].append(rel)
+                    txt = r.text
+                    for fm in _PT10_LIST_HEX_RE.finditer(txt):
+                        fid = fm.group(1)
+                        if fid != PT10_CARRIER_LIST_ID and fid not in PT10_CARRIER_TAGS:
+                            ctx_b = txt[max(0, fm.start() - 90):fm.start()]
+                            if re.search(r'(?:pull_leafs|list\s*=|_pull_leafs_all_)', ctx_b, re.I):
+                                if fid not in found_ff:
+                                    found_ff.append(fid)
+                    for em in _PT10_LEAF_HEX_RE.finditer(txt):
+                        hid = em.group(1)
+                        if hid not in PT10_SINGLE_IDS and hid not in found_ee:
+                            lstart = txt.rfind("\n", 0, em.start()) + 1
+                            lend = txt.find("\n", em.end())
+                            if lend == -1:
+                                lend = len(txt)
+                            lctx = txt[max(lstart, em.start() - 70):min(lend, em.end() + 70)]
+                            words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9_]{2,22}", lctx)
+                                     if w.lower() not in ("var", "let", "const", "function", "return", "null", "true", "false",
+                                                          "document", "getelementbyid", "innerhtml", "text", "val", "find",
+                                                          "node", "list", "cmd", "data", "xml", "str", "span", "div", "input")
+                                     and not w.startswith(("EE", "FF"))]
+                            found_ee[hid] = "/".join(dict.fromkeys(words[:3])) or rel.rsplit("/", 1)[-1][:18]
+                except Exception:
+                    continue
+
+            # 5) Safely inspect up to 6 discovered FF... lists via read-only _pull_leafs_all_
+            def _redact_sample(v: str) -> str:
+                sv = str(v or "").strip()
+                if not sv:
+                    return ""
+                if _norm_mac(sv):
+                    return "MAC_OK"
+                if _IPV4_RE.fullmatch(sv):
+                    return "IP_OK"
+                if re.fullmatch(r"-?\d+(?:\.\d+)?", sv):
+                    return sv[:16]
+                return f"str({len(sv)})"
+
+            for fid in found_ff[:6]:
+                xml = self._call_dataapi("_pull_leafs_all_", f"list={fid}")
+                if not xml:
+                    continue
+                lv, rw = _parse_xml_leaves(xml)
+                has_mac = any(_norm_mac(v) for row in rw for v in row.values()) or any(_norm_mac(v) for v in lv.values())
+                if has_mac and fid not in self._discovered_dev_lists:
+                    self._discovered_dev_lists.append(fid)
+                sample_row = {}
+                if rw:
+                    sample_row = {k: _redact_sample(v) for k, v in list(rw[0].items())[:8]}
+                elif lv:
+                    sample_row = {k: _redact_sample(v) for k, v in list(lv.items())[:8]}
+                out["found_lists"][fid] = {"rows": len(rw), "mac": has_mac, "sample": sample_row}
+
+            # 6) Safely pull up to 18 discovered EE... leaves in 1-2 GETs & show redacted value shapes
+            ee_ids = list(found_ee.keys())[:18]
+            for i in range(0, len(ee_ids), 10):
+                batch = ee_ids[i:i + 10]
+                node_param = "".join(h + ";" for h in batch)
+                xml = self._call_dataapi("_pull_leaf_val_", f"node={node_param}")
+                lv, _ = _parse_xml_leaves(xml) if xml else ({}, [])
+                for hid in batch:
+                    val = _redact_sample(lv.get(hid, "")) if hid in lv else ""
+                    out["found_leaves"][hid] = f"{found_ee[hid]}={val}" if val else found_ee[hid]
+
+            return out
+
     def snapshot_all(self):
         self._ensure()
 
@@ -1165,6 +1339,15 @@ class PT10Router:
 
         leaves = dict(known_leaves)
         rows = []
+
+        # Pull any confirmed connected-device FF... list discovered during diagnostics
+        for fid in self._discovered_dev_lists[:2]:
+            xml_dev = self._call_dataapi("_pull_leafs_all_", f"list={fid}")
+            if xml_dev:
+                lv_d, rw_d = _parse_xml_leaves(xml_dev)
+                rows.extend(rw_d)
+                for k, v in lv_d.items():
+                    leaves.setdefault(k, v)
 
         self._diag_info["pt10_signal"] = {
             k: known_leaves[k]
