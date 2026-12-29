@@ -2050,7 +2050,14 @@ async function pollSignal() {
     const [qCls, qLbl] = qMap[c.quality] || qMap.unknown;
     $("#sigQualBadge").className = "badge " + qCls;
     $("#sigQualBadge").textContent = qLbl;
-    $("#sigMeta").textContent = [c.net_type, c.operator, c.level != null ? `bars ${c.level}/5` : ""].filter(Boolean).join(" · ");
+    $("#sigMeta").textContent = [
+      c.net_type,
+      c.band,
+      c.pci ? `PCI ${c.pci}` : "",
+      c.lte_rsrp != null ? `LTE ${c.lte_rsrp} dBm` : "",
+      c.operator,
+      c.level != null ? `bars ${c.level}/5` : "",
+    ].filter(Boolean).join(" · ");
     $("#sigFill").style.width = rsrpToPct(c.rsrp).toFixed(1) + "%";
     const pm = $("#sigPeakMark");
     if (d.peak_rsrp != null) {

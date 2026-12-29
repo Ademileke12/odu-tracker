@@ -377,16 +377,25 @@ def create_app(cfg: Config, poller: Poller):
             )
         if info.get("driver_diag"):
             dd = info["driver_diag"]
-            lines.append("Driver diag: " + str(dd)[:1200])
+            # Keep Driver diag compact; full menu/ID tables print below under PT10 deep
+            slim_dd = {k: v for k, v in dd.items() if k not in ("visible_menu_map", "found_lists", "traffic_cands", "info_cands")}
+            lines.append("Driver diag: " + str(slim_dd)[:700])
         if info.get("pt10_deep"):
             pd = info["pt10_deep"]
-            lines.append("PT10 menus: " + str(pd.get("menus") or {})[:1200])
-            if pd.get("safe_pages_read"):
-                lines.append("PT10 safe pages: " + ", ".join(pd["safe_pages_read"][:10]))
+            if pd.get("visible_menu_map"):
+                lines.append("PT10 visible menus: " + str(pd["visible_menu_map"])[:1200])
+            if pd.get("safe_asp_read"):
+                lines.append("PT10 safe pages: " + ", ".join(pd["safe_asp_read"][:10]))
+            if pd.get("dev_lists") or pd.get("traffic_lists") or pd.get("bound_leaves"):
+                lines.append(
+                    f"PT10 bound: dev={pd.get('dev_lists')} traffic={pd.get('traffic_lists')} leaves={pd.get('bound_leaves')}"
+                )
             if pd.get("found_lists"):
-                lines.append("PT10 lists: " + str(pd["found_lists"])[:600])
-            if pd.get("found_leaves"):
-                lines.append("PT10 leaves: " + str(pd["found_leaves"])[:600])
+                lines.append("PT10 lists: " + str(pd["found_lists"])[:700])
+            if pd.get("traffic_cands"):
+                lines.append("PT10 traffic cands: " + str(pd["traffic_cands"])[:550])
+            if pd.get("info_cands"):
+                lines.append("PT10 info cands: " + str(pd["info_cands"])[:400])
         if info.get("pt10_deep_err"):
             lines.append("PT10 deep err: " + info["pt10_deep_err"])
         # Skip boilerplate login/XML snippets when PT10 signal is already confirmed live

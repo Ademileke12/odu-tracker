@@ -34,6 +34,7 @@ _config.DEFAULTS["trial_api_url"] = ""
 # payment verification likewise ships pointed at the live site endpoint -
 # the paywall tests drive the direct path with a fake secret, so disarm
 _config.DEFAULTS["paystack_verify_url"] = ""
+_config.DEFAULTS["license_switch_url"] = ""
 
 # start each test run from a clean slate
 store.exec("DELETE FROM devices")
@@ -402,7 +403,9 @@ def test_web_api():
     r = c.get("/api/devices")
     assert r.get_json().get("error") == "auth_required"
     # fake a successful router login by patching OduRouter.login
-    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}):
+    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         r = c.post("/api/login", json={"password": "anything"})
         assert r.get_json().get("ok"), r.get_json()
     # v1.5.0: signed in, but every data route stays dark until the
@@ -655,7 +658,9 @@ def test_arm_reconnect_end_to_end():
                            ("AA:AA:AA:AA:AA:04", "192.168.0.13")])
     c = webapp.create_app(cfg, poller).test_client()
     with mock.patch("odu_tracker.web.app.OduRouter.login",
-                   return_value={"ok": 1}):
+                   return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         r = c.post("/api/login", json={"password": "x"})
         assert r.get_json().get("ok"), r.get_json()
     # arming is a paid route: activate this device's licence (the same
@@ -928,7 +933,9 @@ def test_base_paywall():
     assert st["price_kobo"] == 250000 and st["paystack"]["public_key"], st
 
     # signed in but unpaid => nothing to read
-    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}):
+    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         c.post("/api/login", json={"password": "x"})
     r = c.get("/api/devices")
     assert r.status_code == 403 and r.get_json()["error"] == "paid_required", \
@@ -1068,7 +1075,9 @@ def test_trial():
     assert m["trial"]["active"] is False, m["trial"]
     assert not cfg.get("trial"), cfg.get("trial")     # never minted
     with mock.patch("odu_tracker.web.app.OduRouter.login",
-                    return_value={"ok": 1}):
+                    return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         c.post("/api/login", json={"password": "x"})
     r = c.get("/api/devices")
     assert r.status_code == 403 and \
@@ -1083,7 +1092,9 @@ def test_trial():
     assert t["active"] is True and t["remaining_s"] > 23 * 3600, t
     assert t["source"] == "local" and t["ended"] is False, t
     with mock.patch("odu_tracker.web.app.OduRouter.login",
-                    return_value={"ok": 1}):
+                    return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         c2.post("/api/login", json={"password": "x"})
     r = c2.get("/api/devices")                  # trial passes the paid gate
     assert r.status_code != 403, (r.status_code, r.get_json())
@@ -1155,7 +1166,9 @@ def test_report_card():
     r = c.get("/api/report")
     assert r.status_code == 401, (r.status_code, r.get_json())
 
-    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}):
+    with mock.patch("odu_tracker.web.app.OduRouter.login", return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         c.post("/api/login", json={"password": "x"})
 
     # March 2000: 31 days, and no other test in this suite writes there

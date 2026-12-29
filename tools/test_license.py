@@ -30,6 +30,7 @@ from odu_tracker import config as _config  # noqa: E402
 # never reach production from a test (same rule as test_flow.py)
 _config.DEFAULTS["trial_api_url"] = ""
 _config.DEFAULTS["paystack_verify_url"] = ""
+_config.DEFAULTS["license_switch_url"] = ""
 
 store.init()
 
@@ -44,10 +45,14 @@ def _app(paid=True):
     from odu_tracker.poller import Poller
     from odu_tracker.web.app import create_app
     cfg = Config()
-    app = create_app(cfg, Poller(cfg))
+    poller = Poller(cfg)
+    poller.start = lambda: None
+    app = create_app(cfg, poller)
     c = app.test_client()
     with mock.patch("odu_tracker.web.app.OduRouter.login",
-                    return_value={"ok": 1}):
+                    return_value={"ok": 1}), \
+         mock.patch("socket.create_connection", return_value=mock.MagicMock()), \
+         mock.patch("odu_tracker.web.app.probe_kind", return_value=(True, "zlt")):
         r = c.post("/api/login", json={"password": "anything"})
         assert r.get_json().get("ok"), r.get_json()
     if paid:
@@ -72,7 +77,9 @@ def test_locked_by_default():
         r = c.get(path, **kwargs)
         assert r.status_code == 403, (path, r.status_code)
     # unrelated public routes untouched
-    r = c.get("/api/meta")
+    with mock.patch("socket.create_connection", side_effect=OSError("offline")), \
+         mock.patch("odu_tracker.web.app.probe_gateways", return_value=("", "")):
+        r = c.get("/api/meta")
     assert r.status_code == 200, r.status_code
     print("locked by default   ok  (403 paid_required carries device code)")
 
